@@ -2,7 +2,10 @@
 -- Session-locked profile storage on top of a DataStore.
 --
 -- Stored value: { data = <profile>, lock = { jobId, at }?, savedAt = number }
---   * load(): UpdateAsync claims the lock. If another server holds a fresh
+-- `lock.jobId` holds a per-LOAD session id ("<jobId>#<n>"), not just the
+-- server's JobId, so a player who leaves and rejoins the same server waits
+-- for the old session's release instead of reading stale data through it.
+--   * load(): UpdateAsync claims the lock and returns the session id. If another server holds a fresh
 --     lock, nothing is written and we retry with backoff; a lock older than
 --     lockExpire is treated as stale (that server crashed) and taken over.
 --   * save(): UpdateAsync writes only while WE still hold the lock, so a
@@ -26,11 +29,11 @@ export type Options = {
 	log: ((string) -> ())?,
 }
 
-export type LoadResult = { ok: boolean, data: any, err: string? }
+export type LoadResult = { ok: boolean, data: any, err: string?, session: string? }
 
 export type ProfileStore = {
 	load: (key: string) -> LoadResult,
-	save: (key: string, data: any, release: boolean) -> (boolean, string?),
+	save: (key: string, session: string, data: any, release: boolean) -> (boolean, string?),
 }
 
 local ProfileStore = {}
@@ -69,7 +72,11 @@ function ProfileStore.new(store: DataStoreLike, opts: Options): ProfileStore
 		return false, nil, lastErr
 	end
 
+	local sessionCounter = 0
+
 	local function load(key: string): LoadResult
+		sessionCounter += 1
+		local session = `{opts.jobId}#{sessionCounter}`
 		local ok, data, err = withRetries("load " .. key, function()
 			local lockedElsewhere = false
 			local result: any = nil
@@ -81,14 +88,14 @@ function ProfileStore.new(store: DataStoreLike, opts: Options): ProfileStore
 				local lock = stored.lock
 				if
 					type(lock) == "table"
-					and lock.jobId ~= opts.jobId
+					and lock.jobId ~= session
 					and type(lock.at) == "number"
 					and now - lock.at < opts.lockExpire
 				then
 					lockedElsewhere = true
 					return nil -- cancel the write
 				end
-				stored.lock = { jobId = opts.jobId, at = now }
+				stored.lock = { jobId = session, at = now }
 				result = stored.data
 				return stored
 			end)
@@ -100,17 +107,22 @@ function ProfileStore.new(store: DataStoreLike, opts: Options): ProfileStore
 		if not ok then
 			return { ok = false, data = nil, err = err }
 		end
-		return { ok = true, data = data }
+		return { ok = true, data = data, session = session }
 	end
 
-	local function save(key: string, data: any, release: boolean): (boolean, string?)
+	local function save(
+		key: string,
+		session: string,
+		data: any,
+		release: boolean
+	): (boolean, string?)
 		local ok, _, err = withRetries("save " .. key, function()
 			local lost = false
 			store:UpdateAsync(key, function(stored: any)
 				if
 					type(stored) ~= "table"
 					or type(stored.lock) ~= "table"
-					or stored.lock.jobId ~= opts.jobId
+					or stored.lock.jobId ~= session
 				then
 					lost = true
 					return nil
@@ -118,7 +130,7 @@ function ProfileStore.new(store: DataStoreLike, opts: Options): ProfileStore
 				local now = opts.now()
 				stored.data = data
 				stored.savedAt = now
-				stored.lock = if release then nil else { jobId = opts.jobId, at = now }
+				stored.lock = if release then nil else { jobId = session, at = now }
 				return stored
 			end)
 			if lost then

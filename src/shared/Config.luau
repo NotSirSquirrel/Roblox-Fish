@@ -6,8 +6,9 @@ local Config = {
 	-- Saving
 	DATASTORE_NAME = "PlayerData_v1",
 	AUTOSAVE_INTERVAL = 60, -- seconds
-	SESSION_LOCK_EXPIRE = 30 * 60, -- a lock older than this is considered stale
-	LOAD_RETRY_ATTEMPTS = 5,
+	SESSION_LOCK_EXPIRE = 5 * 60, -- a lock not refreshed (autosave) for this long is stale
+	-- Load attempts; backoff 1,2,4,8,16s waits out a rejoin or a stale lock.
+	LOAD_RETRY_ATTEMPTS = 6,
 	MAX_RECEIPT_HISTORY = 50,
 
 	-- Starting state

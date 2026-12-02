@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local ProfileOps = require(Shared.Logic.ProfileOps)
 local ProfileSchema = require(Shared.Logic.ProfileSchema)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
@@ -23,7 +24,9 @@ DataService.ProfileChanged = Signal.new() :: Signal.Signal<Player>
 DataService.ProfileReleasing = Signal.new() :: Signal.Signal<Player, Types.Profile>
 
 local profiles: { [Player]: Types.Profile } = {}
+local sessions: { [Player]: string } = {} -- ProfileStore session id per loaded player
 local saving: { [Player]: boolean } = {}
+local releasing: { [Player]: boolean } = {} -- release save in flight (PlayerRemoving)
 local store: ProfileStore.ProfileStore
 local shuttingDown = false
 
@@ -94,14 +97,19 @@ local function save(player: Player, release: boolean)
 	if saving[player] and not release then
 		return -- an autosave is already in flight
 	end
+	local session = sessions[player]
+	if not session then
+		return
+	end
 	saving[player] = true
-	local ok, err = store.save(keyFor(player), profile, release)
+	local ok, err = store.save(keyFor(player), session, profile, release)
 	saving[player] = nil
 	if not ok then
 		warn(`[DataService] save failed for {player.UserId}: {err}`)
 		if err == "LockLost" and player.Parent then
 			-- Another server owns this profile now; continuing would desync.
 			profiles[player] = nil
+			sessions[player] = nil
 			player:Kick("Your data was opened on another server. Please rejoin.")
 		end
 	end
@@ -111,12 +119,12 @@ local function onPlayerAdded(player: Player)
 	local result = store.load(keyFor(player))
 	if not player.Parent then
 		-- Left while loading: release the lock we just took.
-		if result.ok then
-			store.save(keyFor(player), result.data, true)
+		if result.ok and result.session then
+			store.save(keyFor(player), result.session, result.data, true)
 		end
 		return
 	end
-	if not result.ok then
+	if not result.ok or not result.session then
 		warn(`[DataService] load failed for {player.UserId}: {result.err}`)
 		player:Kick("Could not load your data. Please rejoin in a minute.")
 		return
@@ -125,10 +133,12 @@ local function onPlayerAdded(player: Player)
 	if not migrated.profile then
 		warn(`[DataService] migrate failed for {player.UserId}: {migrated.err}`)
 		-- Release without writing over the data we could not read.
-		store.save(keyFor(player), result.data, true)
+		store.save(keyFor(player), result.session, result.data, true)
 		player:Kick("Your data needs a newer server. Please rejoin.")
 		return
 	end
+	ProfileOps.pruneBoosts(migrated.profile, os.time())
+	sessions[player] = result.session
 	profiles[player] = migrated.profile
 	DataService.ProfileLoaded:Fire(player, migrated.profile)
 	DataService.ProfileChanged:Fire(player)
@@ -140,8 +150,11 @@ local function onPlayerRemoving(player: Player)
 		return
 	end
 	DataService.ProfileReleasing:Fire(player, profile)
+	releasing[player] = true
 	save(player, true)
 	profiles[player] = nil
+	sessions[player] = nil
+	releasing[player] = nil
 end
 
 -- Saves a profile right now (used after Robux purchases before confirming).
@@ -150,7 +163,11 @@ function DataService.saveNow(player: Player): boolean
 	if not profile then
 		return false
 	end
-	local ok = store.save(keyFor(player), profile, false)
+	local session = sessions[player]
+	if not session then
+		return false
+	end
+	local ok = store.save(keyFor(player), session, profile, false)
 	return ok
 end
 
@@ -177,6 +194,9 @@ function DataService.start()
 		end
 		local pending = 0
 		for player in profiles do
+			if releasing[player] then
+				continue -- PlayerRemoving is already saving this one
+			end
 			pending += 1
 			task.spawn(function()
 				save(player, true)
@@ -184,7 +204,7 @@ function DataService.start()
 			end)
 		end
 		local deadline = os.clock() + 25 -- BindToClose has ~30s total
-		while pending > 0 and os.clock() < deadline do
+		while (pending > 0 or next(releasing) ~= nil) and os.clock() < deadline do
 			task.wait(0.1)
 		end
 	end)
