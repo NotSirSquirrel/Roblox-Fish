@@ -14,6 +14,7 @@ local Validate = require(Shared.Net.Validate)
 local DataService = require(script.Parent.DataService)
 local EnvironmentService = require(script.Parent.EnvironmentService)
 local EventService = require(script.Parent.EventService)
+local FishingService = require(script.Parent.FishingService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local RemoteService = require(script.Parent.RemoteService)
 local WorldService = require(script.Parent.WorldService)
@@ -157,8 +158,9 @@ function PlayerService.start()
 	end
 	DataService.ProfileLoaded:Connect(function(player)
 		RemoteService.fire("WorldInfo", player, worldInfo())
-		if player.Character then
-			onCharacterAdded(player, player.Character)
+		local character = player.Character
+		if character then
+			task.spawn(onCharacterAdded, player, character)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
@@ -172,6 +174,7 @@ function PlayerService.start()
 		end
 		local result = ProfileOps.travel(profile, Data, zoneId :: string)
 		if result.ok then
+			FishingService.cancel(player) -- don't leave a bobber in the old zone
 			local spawnCf = WorldService.spawnFor(zoneId :: string)
 			if spawnCf and player.Character then
 				player.Character:PivotTo(spawnCf)

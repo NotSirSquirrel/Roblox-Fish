@@ -188,9 +188,9 @@ function MiniGameUI.create(app: App.App): MiniGameUI
 					return
 				end
 				title.Text = "Auto reeling..."
-				local wait = MiniGame.autoDuration(p) - (os.clock() - startedAt) + 0.15
-				if wait > 0 then
-					task.wait(wait)
+				local remaining = MiniGame.autoDuration(p) - (os.clock() - startedAt) + 0.15
+				if remaining > 0 then
+					task.wait(remaining)
 				end
 				if active then
 					stop()

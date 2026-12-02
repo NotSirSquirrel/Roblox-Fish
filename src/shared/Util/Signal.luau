@@ -1,6 +1,7 @@
 --!strict
--- Minimal signal: Connect / Fire / DisconnectAll. Handlers run synchronously in
--- connection order. Safe to disconnect while firing.
+-- Minimal signal: Connect / Fire / DisconnectAll. Handlers start immediately,
+-- in connection order, each in its own thread (task.spawn). Safe to
+-- disconnect while firing.
 
 export type Connection = {
 	Connected: boolean,
@@ -43,7 +44,9 @@ function Signal.new<T...>(): Signal<T...>
 	local function fire(_: any, ...: T...)
 		for _, entry in table.clone(entries) do
 			if entry.conn.Connected then
-				entry.fn(...)
+				-- Each handler runs in its own thread: one that yields or errors
+				-- cannot delay or break the others (or the code that fired).
+				task.spawn(entry.fn, ...)
 			end
 		end
 	end

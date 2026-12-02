@@ -7,6 +7,7 @@
 -- The client never decides the outcome; it just reports press times.
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -39,9 +40,8 @@ local function playSound(key: string)
 	sound.SoundId = id
 	sound.Parent = SoundService
 	sound:Play()
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
+	-- Destroy even if the sound never loads (Ended would never fire).
+	Debris:AddItem(sound, 15)
 end
 
 local function setPhase(newPhase: Phase)

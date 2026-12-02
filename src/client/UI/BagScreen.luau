@@ -57,6 +57,9 @@ function BagScreen.create(app: App.App)
 	local grid = Window.scrollGrid(listHolder, Vector2.new(170, 200))
 
 	local function refresh(state: Types.ClientState)
+		if not window.isOpen() then
+			return -- rebuilt when opened (UIController.openWindow refreshes)
+		end
 		Ui.clear(grid)
 		local bag = state.profile.bag
 		local total = 0

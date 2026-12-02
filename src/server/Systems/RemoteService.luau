@@ -13,7 +13,9 @@ local Config = require(Shared.Config)
 local RateLimiter = require(Shared.Logic.RateLimiter)
 local Remotes = require(Shared.Net.Remotes)
 
-type Handler = (player: Player, ...unknown) -> { [string]: any }
+-- Results are plain tables sent to the client; typed `any` so handlers can
+-- return named result types (ProfileOps.Result, ...) without casts.
+export type Handler = (player: Player, ...unknown) -> any
 
 local RemoteService = {}
 

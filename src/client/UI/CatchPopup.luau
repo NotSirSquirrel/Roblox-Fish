@@ -19,6 +19,8 @@ local REASONS: { [string]: string } = {
 	LineSnapped = "Snap! Too heavy for your rod.",
 	BagFull = "Your bag is full!",
 	NoBite = "Nothing's biting here right now.",
+	Error = "The line got tangled. Try again!",
+	Cancelled = "Reeled in.",
 }
 
 export type CatchPopup = { show: (payload: { [string]: any }) -> () }
