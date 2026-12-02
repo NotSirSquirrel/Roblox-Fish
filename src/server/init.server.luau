@@ -3,6 +3,22 @@
 -- (create remotes, read config), then start() (connect events, loops).
 -- Order matters: a system may only use systems listed before it during init.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Data = require(Shared.Data)
+local Schema = require(Shared.Logic.Schema)
+
+-- Refuse to run on invalid data: a typo in a data table should fail loudly
+-- in Studio, not silently in a live server.
+local dataErrors = Schema.validate(Data :: any)
+if #dataErrors > 0 then
+	for _, message in dataErrors do
+		warn("[Data] " .. message)
+	end
+	error(`[Server] {#dataErrors} data error(s); see warnings above`)
+end
+
 local Systems = script:WaitForChild("Systems")
 
 local ORDER = {
