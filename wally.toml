@@ -1,0 +1,14 @@
+[package]
+name = "notsirsquirrel/cozy-fishing"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+# No third-party packages yet: everything (data store wrapper, signals, UI) is
+# written in-repo so it can be unit tested with Lune. Add packages here when
+# they earn their place, e.g.:
+[dependencies]
+# Trove = "sleitnick/trove@1"
+
+[server-dependencies]
+# ProfileStore = "loleris/profilestore@1"
