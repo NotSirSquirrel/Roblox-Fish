@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Format, lint, data schema, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain (rokit.toml)
+        uses: CompeyDev/setup-rokit@v0.1.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check formatting (StyLua)
+        run: stylua --check src tests
+
+      - name: Generate Selene Roblox std
+        run: |
+          selene generate-roblox-std
+          cp roblox.yml tests/roblox.yml
+
+      - name: Lint game code (Selene)
+        run: selene src
+
+      - name: Lint tests (Selene)
+        working-directory: tests
+        run: selene .
+
+      - name: Validate game data (schema check)
+        run: lune run tests/run.luau Schema
+
+      - name: Unit tests (Lune)
+        run: lune run tests/run.luau
+
+  typecheck:
+    name: Strict type check (luau-lsp)
+    runs-on: ubuntu-latest
+    # Non-blocking until it has been run green once: the type checker could not
+    # be run in the environment this project was scaffolded in.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain (rokit.toml)
+        uses: CompeyDev/setup-rokit@v0.1.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate sourcemap and Roblox type definitions
+        run: |
+          rojo sourcemap default.project.json --output sourcemap.json
+          curl -sSfL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+
+      - name: luau-lsp analyze
+        run: |
+          luau-lsp analyze \
+            --definitions=@roblox=globalTypes.d.luau \
+            --sourcemap=sourcemap.json \
+            --base-luaurc=.luaurc \
+            --ignore="Packages/**" \
+            src
