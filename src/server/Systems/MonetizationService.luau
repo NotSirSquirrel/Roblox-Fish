@@ -38,7 +38,7 @@ local function refreshPasses(player: Player)
 	end
 	if player.Parent then
 		-- Keep passes granted by PromptGamePassPurchaseFinished this session.
-		for key, value in passCache[player] or {} do
+		for key, value in (passCache[player] or {}) :: { [string]: boolean } do
 			owned[key] = owned[key] or value
 		end
 		passCache[player] = owned

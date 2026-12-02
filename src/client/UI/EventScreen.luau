@@ -146,7 +146,7 @@ function EventScreen.create(app: App.App, serverNow: () -> number)
 				Text = `Your points: {Format.number(myPoints)}`,
 				Parent = card,
 			})
-			local rows = leaderboards[info.id] or {}
+			local rows: { any } = leaderboards[info.id] or {}
 			local lines = {}
 			for _, row in rows do
 				table.insert(lines, `#{row.rank}  {row.name}  -  {Format.number(row.points)}`)

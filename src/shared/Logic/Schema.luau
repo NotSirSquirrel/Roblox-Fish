@@ -356,9 +356,8 @@ function Schema.validate(data: DataSet): { string }
 	end
 
 	-- Rods / baits
-	for _, pair in { { "Rods", data.RodList }, { "Baits", data.BaitList } } do
-		uniqueIds(errors, pair[1], pair[2])
-	end
+	uniqueIds(errors, "Rods", data.RodList)
+	uniqueIds(errors, "Baits", data.BaitList)
 	for _, r in data.RodList do
 		local w = `Rod '{r.id}'`
 		checkFields(errors, w, r, {
@@ -434,7 +433,7 @@ function Schema.validate(data: DataSet): { string }
 		cosmeticIds[c.id] = true
 	end
 	for key, product in MonetizationConfig.Products do
-		for _, cid in product.grant.cosmetics or {} do
+		for _, cid in (product.grant.cosmetics or {}) :: { string } do
 			if not cosmeticIds[cid] then
 				table.insert(errors, `Product '{key}': grants unknown cosmetic '{cid}'`)
 			end

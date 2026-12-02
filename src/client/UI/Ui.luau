@@ -11,14 +11,14 @@ local Ui = {}
 function Ui.create(className: string, props: { [any]: any }?, children: { Instance }?): any
 	local inst = Instance.new(className)
 	local parent = nil
-	for key, value in props or {} do
+	for key, value in (props or {}) :: { [any]: any } do
 		if key == "Parent" then
 			parent = value
 		else
 			(inst :: any)[key] = value
 		end
 	end
-	for _, child in children or {} do
+	for _, child in (children or {}) :: { Instance } do
 		child.Parent = inst
 	end
 	if parent then
@@ -137,7 +137,7 @@ function Ui.button(props: { [any]: any }, onClick: () -> ()): TextButton
 		scale.Scale = 0.92
 		Ui.tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 		task.spawn(function()
-			local ok, err = pcall(onClick)
+			local ok, err = pcall(onClick :: any)
 			if not ok then
 				warn("[Ui] button handler failed: " .. tostring(err))
 			end

@@ -30,7 +30,7 @@ local SERVER_ERROR = table.freeze({ ok = false, err = "ServerError" })
 function RemoteService.init()
 	folder = Instance.new("Folder")
 	folder.Name = Remotes.FOLDER_NAME
-	for name in Remotes.Functions do
+	for name: string in Remotes.Functions :: { [string]: string } do
 		local rf = Instance.new("RemoteFunction")
 		rf.Name = name
 		rf.Parent = folder
@@ -40,7 +40,7 @@ function RemoteService.init()
 			return { ok = false, err = "NotReady" }
 		end
 	end
-	for name in Remotes.Events do
+	for name: string in Remotes.Events :: { [string]: boolean } do
 		local re = Instance.new("RemoteEvent")
 		re.Name = name
 		re.Parent = folder

@@ -106,25 +106,25 @@ function Hud.create(app: App.App, onCast: () -> ()): Hud
 	})
 	Ui.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Right).Parent = menu
 	local bagButton: TextButton
-	local buttons = {
-		{ "Bag", "Bag", Theme.Accent },
-		{ "Collection", "Book", Color3.fromRGB(110, 170, 120) },
-		{ "Gear", "Upgrades", Color3.fromRGB(230, 150, 70) },
-		{ "Shop", "Shop", Theme.Robux },
-		{ "Event", "Event", Color3.fromRGB(150, 110, 220) },
+	local buttons: { { label: string, window: string, color: Color3 } } = {
+		{ label = "Bag", window = "Bag", color = Theme.Accent },
+		{ label = "Collection", window = "Book", color = Color3.fromRGB(110, 170, 120) },
+		{ label = "Gear", window = "Upgrades", color = Color3.fromRGB(230, 150, 70) },
+		{ label = "Shop", window = "Shop", color = Theme.Robux },
+		{ label = "Event", window = "Event", color = Color3.fromRGB(150, 110, 220) },
 	}
 	for i, def in buttons do
 		local b = Ui.button({
-			Text = def[1],
+			Text = def.label,
 			LayoutOrder = i,
 			Size = UDim2.fromOffset(150, 52),
-			BackgroundColor3 = def[3],
+			BackgroundColor3 = def.color,
 			TextSize = 22,
 			Parent = menu,
 		}, function()
-			app.openWindow(def[2])
+			app.openWindow(def.window)
 		end)
-		if def[2] == "Bag" then
+		if def.window == "Bag" then
 			bagButton = b
 		end
 	end

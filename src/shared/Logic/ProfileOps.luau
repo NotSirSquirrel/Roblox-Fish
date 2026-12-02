@@ -365,7 +365,7 @@ function ProfileOps.grantProduct(
 	if grant.coins then
 		ProfileOps.addCoins(profile, grant.coins)
 	end
-	for _, cosmeticId in grant.cosmetics or {} do
+	for _, cosmeticId in (grant.cosmetics or {}) :: { string } do
 		profile.cosmetics[cosmeticId] = true
 	end
 	if grant.boost then

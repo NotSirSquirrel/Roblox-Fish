@@ -241,7 +241,7 @@ local function doBiteUnsafe(player: Player, token: number)
 	task.delay(params.duration + Config.REEL_TIMEOUT_GRACE + 0.5, function()
 		if
 			tokens[player] == token
-			and s.state == "Reeling"
+			and (s.state :: string) == "Reeling"
 			and FishingSession.isExpired(s, now())
 		then
 			resolve(player, FishingSession.submit(s, now(), {}, rod.maxWeight))
@@ -252,7 +252,7 @@ end
 -- Runs the bite; on any error the session is cancelled and the client told,
 -- so a player can never be stuck "waiting" forever.
 local function doBite(player: Player, token: number)
-	local ok, err = pcall(doBiteUnsafe, player, token)
+	local ok, err = pcall(doBiteUnsafe :: any, player, token)
 	if not ok then
 		warn(`[FishingService] bite failed for {player.UserId}: {err}`)
 		local s = sessions[player]

@@ -109,7 +109,7 @@ local function cast(target: Vector3?)
 	playSound("Cast")
 	local result = StateController.request("Cast", target)
 	if result.ok then
-		if phase == "Casting" then
+		if (phase :: string) == "Casting" then
 			setPhase("Waiting")
 		end
 	else

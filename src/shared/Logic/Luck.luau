@@ -34,12 +34,12 @@ function Luck.compute(s: Sources): Breakdown
 	if s.weather then
 		earned += s.weather.luck
 	end
-	for _, event in s.events or {} do
+	for _, event in (s.events or {}) :: { Types.EventDef } do
 		earned += event.luck
 	end
 
 	local paid, free = 0, 0
-	for boostId, expiresAt in s.boosts or {} do
+	for boostId, expiresAt in (s.boosts or {}) :: { [string]: number } do
 		local def = MonetizationConfig.Boosts[boostId]
 		if def and expiresAt > s.now then
 			if def.paid then

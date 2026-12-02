@@ -266,7 +266,7 @@ function EventService.start()
 	end)
 	while true do
 		task.wait(Config.EVENT_FLUSH_INTERVAL)
-		local ok, err = pcall(flush)
+		local ok, err = pcall(flush :: any)
 		if not ok then
 			warn(`[EventService] flush failed: {err}`)
 		end
