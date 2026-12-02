@@ -1,0 +1,24 @@
+---
+base: roblox
+name: testenv
+globals:
+  describe:
+    args:
+      - type: string
+      - type: function
+  it:
+    args:
+      - type: string
+      - type: function
+  beforeEach:
+    args:
+      - type: function
+  expect:
+    args:
+      - type: any
+  Shared:
+    any: true
+  Server:
+    any: true
+  Tests:
+    any: true

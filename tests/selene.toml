@@ -1,0 +1,7 @@
+# Tests run under Lune, which adds the test globals below on top of Luau.
+std = "roblox+testenv"
+
+[lints]
+global_usage = "deny"
+unused_variable = "warn"
+shadowing = "warn"
