@@ -145,18 +145,13 @@ function Schema.validate(data: DataSet): { string }
 	local weather = uniqueIds(errors, "Weather", data.WeatherList)
 	for _, wx in data.WeatherList do
 		local w = `Weather '{wx.id}'`
-		checkFields(
-			errors,
-			w,
-			wx,
-			{
-				id = "string",
-				name = "string",
-				weight = "number",
-				luck = "number",
-				fogEnd = "number",
-			}
-		)
+		checkFields(errors, w, wx, {
+			id = "string",
+			name = "string",
+			weight = "number",
+			luck = "number",
+			fogEnd = "number",
+		})
 		nonNegative(errors, w, wx, { "weight", "luck", "fogEnd" })
 	end
 
