@@ -75,6 +75,71 @@ Tests run outside Roblox with [Lune](https://lune-org.github.io/docs).
 `tests/run.luau` builds a fake instance tree that mirrors the Rojo layout, so
 modules keep using normal `require(script.Parent.X)` calls.
 
+## How it plays
+
+- **Cast**: click or tap the water (or press **Cast** / gamepad X to cast in
+  front of you). The server picks a bite delay from your rod and bait.
+- **Reel**: when a fish bites, a needle sweeps a bar. Press (click, tap, Space,
+  gamepad A) while it is inside the green zone to fill the catch meter.
+  Misses and button-mashing drain it. Harder fish have smaller, faster zones.
+- **Keep or sell**: fish go to your bag. Sell at the Sell stall or from the bag
+  (B); press **Keep** to protect a fish from Sell All.
+- **Upgrade**: rods (luck, control, max weight), bait (luck, bite speed,
+  rarity boosts) and boats (zone access) in Gear (G). Unlock zones there too.
+- **Collect**: the collection book (C) tracks species, variants (Normal, Giant,
+  Shiny, event-only Festive), best weights and where to find each fish.
+- **Events**: weekly events add limited fish, a Festive variant, bonus luck, a
+  server-wide community goal with a reward and a leaderboard.
+
+## Systems at a glance
+
+| Concern | Where |
+| --- | --- |
+| Bite roll (weighted rarity, luck, bait boosts, variants, weight) | `shared/Logic/FishRoll.luau` |
+| Luck sources and caps (paid luck capped) | `shared/Logic/Luck.luau` |
+| Mini-game (seeded, replayed by the server) | `shared/Logic/MiniGame.luau` |
+| Fishing state machine (cast, bite, reel, timeout) | `shared/Logic/FishingSession.luau` |
+| Prices, XP and level curve | `shared/Logic/Economy.luau` |
+| Zone unlock rules | `shared/Logic/ZoneUnlock.luau` |
+| Weekly event schedule | `shared/Logic/EventSchedule.luau` |
+| Time of day and weather (shared clock) | `shared/Logic/Environment.luau` |
+| Every profile change (buy, sell, equip, grant) | `shared/Logic/ProfileOps.luau` |
+| Save format, defaults, migrations | `shared/Logic/ProfileSchema.luau` |
+| Session-locked saving with retries | `server/Util/ProfileStore.luau`, `server/Systems/DataService.luau` |
+| Remote validation and rate limits | `server/Systems/RemoteService.luau`, `shared/Net/Validate.luau` |
+| Purchases (ProcessReceipt, passes) | `server/Systems/MonetizationService.luau` |
+| Placeholder world from data | `server/Util/WorldBuilder.luau` |
+
+### Security model
+
+The client sends only intents: a cast target, a list of press times, and
+buy/sell/equip requests by id. The server checks every argument's type and
+range, rate-limits every remote per player, picks the bite time and the fish
+itself, never tells the client which fish is on the line, and re-scores the
+mini-game from the seed it chose. Press times later than the real elapsed time
+are rejected, so the mini-game cannot be finished faster than real time.
+
+### Saving
+
+Profiles are stored as `{ data, lock, savedAt }`. Loading claims a session
+lock with `UpdateAsync`; another server holding a fresh lock causes retries
+with exponential backoff and then a kick (never a blank profile). Saves only
+write while this server still owns the lock. Autosave runs every 60 seconds,
+and `BindToClose` saves everyone in parallel. Old saves are upgraded by
+numbered migrations in `ProfileSchema`. Developer product grants are
+idempotent per `PurchaseId` and are saved before `PurchaseGranted` is
+returned.
+
+## Testing
+
+`lune run tests/run.luau` runs every `tests/**/*.spec.luau`. Pass a filter to
+run a subset, for example `lune run tests/run.luau FishRoll`. Tests cover the
+pure logic, the data schema, and `ProfileStore` against an in-memory mock
+DataStore (session locks, stale locks, lost locks, retries).
+
+Things that need Roblox to run (remotes, DataStores, UI, the generated world)
+are not covered by these tests; see [docs/STUDIO_CHECKLIST.md](docs/STUDIO_CHECKLIST.md).
+
 ## Adding content
 
 No new code or 3D models are needed for any of these. After editing data, run
