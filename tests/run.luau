@@ -291,6 +291,7 @@ end
 collect(Game.Tests)
 
 for _, spec in specs do
+	beforeEachStack = { {} } -- file-level hooks apply to this spec file only
 	local ok, err = pcall(requireNode, spec)
 	if not ok then
 		results.failed += 1
