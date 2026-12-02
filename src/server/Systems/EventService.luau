@@ -132,9 +132,17 @@ local function nameOf(userId: number): string
 end
 
 local function flush()
+	-- Swap out the batches first: DataStore calls yield, and onCatch keeps
+	-- adding to the live tables meanwhile. Never mutate a table mid-iteration.
+	local goalBatch = pendingGoal
+	pendingGoal = {}
+	local pointsBatch = dirtyPoints
+	dirtyPoints = {}
+
 	-- Community goals: one IncrementAsync per active instance per flush.
-	for key, delta in pendingGoal do
-		pendingGoal[key] = nil
+	-- (A timed-out IncrementAsync may have committed; retrying can over-count
+	-- slightly, which is acceptable for a community goal.)
+	for key, delta in goalBatch do
 		local ok, total = pcall(function()
 			return goalStore:IncrementAsync(key, delta)
 		end)
@@ -158,8 +166,7 @@ local function flush()
 
 	-- Leaderboards: write changed scores, then read the top N.
 	local written: { [string]: OrderedDataStore } = {}
-	for player, keys in dirtyPoints do
-		dirtyPoints[player] = nil
+	for player, keys in pointsBatch do
 		for key, points in keys do
 			local store = written[key] or lbStore(key)
 			if store then
