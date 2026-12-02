@@ -118,6 +118,11 @@ range, rate-limits every remote per player, picks the bite time and the fish
 itself, never tells the client which fish is on the line, and re-scores the
 mini-game from the seed it chose. Press times later than the real elapsed time
 are rejected, so the mini-game cannot be finished faster than real time.
+A win submitted faster than a person could react is treated as an escape.
+Known limit: a script that knows the seed can still play the mini-game
+perfectly at human speed. That only bypasses skill (like the AutoReel pass,
+but more reliable); it cannot change which fish was rolled, which stays on the
+server and uses an RNG the client never sees.
 
 ### Saving
 

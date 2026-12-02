@@ -194,6 +194,8 @@ export type MiniGameParams = {
 	duration: number, -- seconds the bar runs
 	minDuration: number, -- earliest the server accepts a result
 	zoneWidth: number, -- 0..1 fraction of the bar
+	zonePhase: number, -- catch-zone motion, derived from seed in MiniGame.params
+	zoneDrift: number,
 	speed: number, -- needle sweeps per second
 	requiredHits: number,
 	maxPresses: number,

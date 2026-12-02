@@ -2,6 +2,7 @@
 local Data = require(Shared.Data)
 local FishingSession = require(Shared.Logic.FishingSession)
 local MiniGame = require(Shared.Logic.MiniGame)
+local MiniGameSolver = require(Tests.Helpers.MiniGameSolver)
 local Rng = require(Shared.Logic.Rng)
 
 local function fakeRoll(weight: number?, rarity: string?): any
@@ -21,8 +22,13 @@ describe("FishingSession", function()
 		expect(FishingSession.cast(s, 0, 5, "WillowCove").err).toBe("AlreadyFishing")
 		local params = MiniGame.params(1, 0, 42)
 		expect(FishingSession.bite(s, 5, fakeRoll(), params).ok).toBe(true)
-		local presses = MiniGame.solve(params) :: { number }
-		local out = FishingSession.submit(s, 5 + presses[#presses] + 0.1, presses, 100)
+		local presses = MiniGameSolver.solve(params) :: { number }
+		local out = FishingSession.submit(
+			s,
+			5 + math.max(presses[#presses], params.minDuration) + 0.1,
+			presses,
+			100
+		)
 		expect(out.caught).toBe(true)
 		expect(out.reason).toBe("Caught")
 		expect(s.state).toBe("Idle")
@@ -35,12 +41,32 @@ describe("FishingSession", function()
 		expect(FishingSession.bite(s, 2, fakeRoll(), MiniGame.params(1, 0, 1)).err).toBe("TooEarly")
 	end)
 
+	it("rejects a perfect result submitted faster than a human could", function()
+		-- Find a seed where a bot's perfect presses finish before minDuration.
+		local params, presses
+		for seed = 1, 500 do
+			local p = MiniGame.params(1, 0.3, seed)
+			local solved = MiniGameSolver.solve(p)
+			if solved and solved[#solved] + 0.05 < p.minDuration then
+				params, presses = p, solved
+				break
+			end
+		end
+		assert(params and presses, "expected a fast-solvable seed")
+		local s = FishingSession.new()
+		FishingSession.cast(s, 0, 1, "WillowCove")
+		FishingSession.bite(s, 1, fakeRoll(), params)
+		local out = FishingSession.submit(s, 1 + presses[#presses] + 0.05, presses, 100)
+		expect(out.result and out.result.success).toBe(true) -- the presses were valid...
+		expect(out.caught).toBe(false) -- ...but far too fast to be human
+	end)
+
 	it("cannot submit twice for one fish", function()
 		local s = FishingSession.new()
 		FishingSession.cast(s, 0, 1, "WillowCove")
 		local params = MiniGame.params(1, 0, 7)
 		FishingSession.bite(s, 1, fakeRoll(), params)
-		local presses = MiniGame.solve(params) :: { number }
+		local presses = MiniGameSolver.solve(params) :: { number }
 		FishingSession.submit(s, 1 + params.duration, presses, 100)
 		expect(FishingSession.submit(s, 1 + params.duration, presses, 100).err).toBe("NotReeling")
 	end)
@@ -61,7 +87,7 @@ describe("FishingSession", function()
 		FishingSession.cast(s, 0, 1, "WillowCove")
 		local params = MiniGame.params(1, 0, 3)
 		FishingSession.bite(s, 1, fakeRoll(50), params)
-		local presses = MiniGame.solve(params) :: { number }
+		local presses = MiniGameSolver.solve(params) :: { number }
 		local out = FishingSession.submit(s, 1 + params.duration, presses, 15)
 		expect(out.caught).toBe(false)
 		expect(out.reason).toBe("LineSnapped")

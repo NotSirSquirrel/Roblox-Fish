@@ -1,5 +1,6 @@
 --!strict
 local MiniGame = require(Shared.Logic.MiniGame)
+local MiniGameSolver = require(Tests.Helpers.MiniGameSolver)
 
 describe("MiniGame.params", function()
 	it("gets harder with difficulty and easier with rod control", function()
@@ -31,7 +32,7 @@ describe("MiniGame.score", function()
 		for d = 1, 5 do
 			for seed = 1, 25 do
 				local p = MiniGame.params(d, 0, seed)
-				local presses = MiniGame.solve(p)
+				local presses = MiniGameSolver.solve(p)
 				expect(presses ~= nil).toBe(true)
 				local r = MiniGame.score(p, presses :: { number }, p.duration)
 				expect(r and r.success).toBe(true)
@@ -57,7 +58,7 @@ describe("MiniGame.score", function()
 
 	it("spamming inside the cooldown counts as misses", function()
 		local p = MiniGame.params(1, 0, 9)
-		local solved = MiniGame.solve(p) :: { number }
+		local solved = MiniGameSolver.solve(p) :: { number }
 		local spam = { solved[1], solved[1] + 0.01, solved[1] + 0.02 }
 		local r = MiniGame.score(p, spam, p.duration)
 		expect(r and r.misses).toBe(2)
@@ -66,7 +67,7 @@ describe("MiniGame.score", function()
 
 	it("rejects presses from the future (faster than real time)", function()
 		local p = MiniGame.params(1, 0, 11)
-		local solved = MiniGame.solve(p) :: { number }
+		local solved = MiniGameSolver.solve(p) :: { number }
 		local last = solved[#solved]
 		expect(MiniGame.score(p, solved, last - 2)).toBe(nil)
 		expect(MiniGame.score(p, solved, last) ~= nil).toBe(true)

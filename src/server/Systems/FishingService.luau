@@ -35,7 +35,15 @@ local MAX_PRESSES = 64
 local sessions: { [Player]: FishingSession.Session } = {}
 local tokens: { [Player]: number } = {} -- invalidates stale bite/timeout timers
 local bobbers: { [Player]: Instance } = {}
-local rng = Rng.new(Random.new():NextInteger(1, 2 ^ 31 - 1))
+-- Unseeded Random (entropy-seeded by Roblox) feeds every roll. Each roll gets
+-- a fresh Rng, and the mini-game seed the client sees comes from a separate
+-- generator, so client-visible values reveal nothing about upcoming rolls.
+local rollRandom = Random.new()
+local seedRandom = Random.new()
+
+local function freshRng(): Rng.Rng
+	return Rng.new(rollRandom:NextInteger(0, 2 ^ 32 - 1))
+end
 
 local function now(): number
 	return os.clock()
@@ -167,7 +175,7 @@ local function rodFor(player: Player)
 	return profile and Data.Rods[profile.equippedRod] or Data.RodList[1]
 end
 
-local function doBite(player: Player, token: number)
+local function doBiteUnsafe(player: Player, token: number)
 	if tokens[player] ~= token or not player.Parent then
 		return
 	end
@@ -186,8 +194,10 @@ local function doBite(player: Player, token: number)
 			eventVariants[v] = true
 		end
 	end
-	local bait = ProfileOps.consumeBait(profile, Data)
+	-- Roll with the equipped bait; it is only consumed once the bite succeeds.
+	local bait = ProfileOps.equippedBaitDef(profile, Data)
 	local rod = rodFor(player)
+	local rng = freshRng()
 	local luck = Luck.compute({
 		rod = rod,
 		bait = bait,
@@ -215,12 +225,16 @@ local function doBite(player: Player, token: number)
 		RemoteService.fire("FishingEnded", player, { ok = true, caught = false, reason = "NoBite" })
 		return
 	end
-	local params = MiniGame.params(roll.rarity.difficulty, rod.control, rng.int(1, 2 ^ 31 - 1))
+	local params =
+		MiniGame.params(roll.rarity.difficulty, rod.control, seedRandom:NextInteger(1, 2 ^ 31 - 1))
 	local result = FishingSession.bite(s, now(), roll, params)
 	if not result.ok then
-		return
+		error(`bite rejected: {result.err}`)
 	end
-	DataService.changed(player) -- bait count changed
+	if bait then
+		ProfileOps.consumeBait(profile, Data)
+		DataService.changed(player) -- bait count changed
+	end
 	RemoteService.fire("Bite", player, params)
 
 	-- Server-side timeout: if the client never answers, the fish escapes.
@@ -233,6 +247,27 @@ local function doBite(player: Player, token: number)
 			resolve(player, FishingSession.submit(s, now(), {}, rod.maxWeight))
 		end
 	end)
+end
+
+-- Runs the bite; on any error the session is cancelled and the client told,
+-- so a player can never be stuck "waiting" forever.
+local function doBite(player: Player, token: number)
+	local ok, err = pcall(doBiteUnsafe, player, token)
+	if not ok then
+		warn(`[FishingService] bite failed for {player.UserId}: {err}`)
+		local s = sessions[player]
+		if s then
+			FishingSession.reset(s)
+		end
+		endFishing(player)
+		if player.Parent then
+			RemoteService.fire(
+				"FishingEnded",
+				player,
+				{ ok = true, caught = false, reason = "Error" }
+			)
+		end
+	end
 end
 
 local function onCast(player: Player, target: unknown): { [string]: any }
@@ -268,7 +303,8 @@ local function onCast(player: Player, target: unknown): { [string]: any }
 	end
 	local s = sessionFor(player)
 	local rod = rodFor(player)
-	local delay = FishingSession.biteDelay(rod, ProfileOps.equippedBaitDef(profile, Data), rng)
+	local delay =
+		FishingSession.biteDelay(rod, ProfileOps.equippedBaitDef(profile, Data), freshRng())
 	local result = FishingSession.cast(s, now(), delay, zoneId)
 	if not result.ok then
 		return result
@@ -309,11 +345,25 @@ local function onAuto(player: Player): { [string]: any }
 	if not s then
 		return { ok = false, err = "NotReeling" }
 	end
-	local outcome = FishingSession.auto(s, now(), rng, rodFor(player).maxWeight)
+	local outcome = FishingSession.auto(s, now(), freshRng(), rodFor(player).maxWeight)
 	if not outcome.ok then
 		return { ok = false, err = outcome.err }
 	end
 	return resolve(player, outcome)
+end
+
+-- Ends any fishing in progress (used by travel). Safe to call when idle.
+function FishingService.cancel(player: Player)
+	local s = sessions[player]
+	if s and s.state ~= "Idle" then
+		FishingSession.cancel(s)
+		endFishing(player)
+		RemoteService.fire(
+			"FishingEnded",
+			player,
+			{ ok = true, caught = false, reason = "Cancelled" }
+		)
+	end
 end
 
 local function onCancel(player: Player): { [string]: any }

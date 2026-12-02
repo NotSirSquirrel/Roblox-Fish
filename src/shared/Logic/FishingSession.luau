@@ -128,6 +128,10 @@ function FishingSession.submit(
 		-- the client beyond that, but the server logs it.)
 		return finish(s, false, "Escaped", rodMaxWeight, nil)
 	end
+	if result.success and elapsed < s.params.minDuration then
+		-- Faster than a person can react and land the hits: scripted input.
+		return finish(s, false, "Escaped", rodMaxWeight, result)
+	end
 	if result.success then
 		return finish(s, true, "Caught", rodMaxWeight, result)
 	end

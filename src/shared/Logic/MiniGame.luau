@@ -19,17 +19,26 @@ local MiniGame = {}
 MiniGame.MISS_PENALTY = 0.15
 MiniGame.HIT_COOLDOWN = 0.25
 MiniGame.LATENCY_TOLERANCE = 0.75 -- seconds a client clock may run ahead of the server
+-- A success faster than this after the bite is treated as scripted. Humans
+-- need to react to the bite and line up each hit, so this is generous.
+MiniGame.MIN_HUMAN_SECONDS = 0.9
 
 function MiniGame.params(difficulty: number, rodControl: number, seed: number): Types.MiniGameParams
 	local d = math.clamp(difficulty, 1, 5)
 	local zoneWidth = math.clamp(0.3 - d * 0.035 + rodControl * 0.12, 0.08, 0.5)
 	local requiredHits = 2 + math.floor(d / 2) -- 2, 3, 3, 4, 4
 	local duration = Config.MINIGAME_BASE_DURATION + d * 0.75
+	local motion = Rng.new(seed)
 	return {
 		seed = seed,
 		duration = duration,
-		minDuration = MiniGame.HIT_COOLDOWN * (requiredHits - 1),
+		minDuration = math.max(
+			MiniGame.MIN_HUMAN_SECONDS,
+			MiniGame.HIT_COOLDOWN * (requiredHits - 1)
+		),
 		zoneWidth = zoneWidth,
+		zonePhase = motion.range(0, math.pi * 2),
+		zoneDrift = motion.range(0.35, 0.8),
 		speed = 0.45 + d * 0.15,
 		requiredHits = requiredHits,
 		maxPresses = requiredHits * 4 + 6,
@@ -42,17 +51,10 @@ function MiniGame.needleAt(p: Types.MiniGameParams, t: number): number
 	return if phase > 1 then 2 - phase else phase
 end
 
-local function zonePhase(p: Types.MiniGameParams): (number, number)
-	local rng = Rng.new(p.seed)
-	return rng.range(0, math.pi * 2), rng.range(0.35, 0.8)
-end
-
 -- Catch-zone centre in [w/2, 1 - w/2] at time t.
 function MiniGame.zoneCenterAt(p: Types.MiniGameParams, t: number): number
-	local phase, drift = zonePhase(p)
-	local half = p.zoneWidth / 2
-	local amplitude = 0.5 - half
-	return 0.5 + amplitude * math.sin(t * drift + phase)
+	local amplitude = 0.5 - p.zoneWidth / 2
+	return 0.5 + amplitude * math.sin(t * p.zoneDrift + p.zonePhase)
 end
 
 function MiniGame.isHit(p: Types.MiniGameParams, t: number): boolean
@@ -121,26 +123,6 @@ end
 -- Earliest time (seconds after start) the server accepts an auto result.
 function MiniGame.autoDuration(p: Types.MiniGameParams): number
 	return p.duration * Config.MINIGAME_MIN_DURATION_FRACTION
-end
-
--- Finds press times that would succeed (used by tests to prove the game is
--- winnable for every difficulty; NOT used by the client).
-function MiniGame.solve(p: Types.MiniGameParams, step: number?): { number }?
-	local dt = step or 0.01
-	local presses = {}
-	local t = 0
-	local lastCounted = -math.huge
-	while t <= p.duration and #presses < p.requiredHits do
-		if t - lastCounted >= MiniGame.HIT_COOLDOWN and MiniGame.isHit(p, t) then
-			table.insert(presses, t)
-			lastCounted = t
-		end
-		t += dt
-	end
-	if #presses < p.requiredHits then
-		return nil
-	end
-	return presses
 end
 
 return MiniGame
