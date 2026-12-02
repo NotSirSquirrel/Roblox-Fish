@@ -14,6 +14,7 @@ local process = require("@lune/process")
 local ROOTS = {
 	{ name = "Shared", path = "src/shared" },
 	{ name = "Server", path = "src/server" },
+	{ name = "Client", path = "src/client" },
 	{ name = "Tests", path = "tests" },
 }
 
@@ -274,6 +275,7 @@ baseEnv = {
 	beforeEach = beforeEach,
 	Shared = Game.Shared,
 	Server = Game.Server,
+	Client = Game.Client,
 	Tests = Game.Tests,
 }
 
