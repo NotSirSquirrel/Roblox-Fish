@@ -96,4 +96,16 @@ function MonetizationConfig.productKeyById(productId: number): string?
 	return nil
 end
 
+function MonetizationConfig.passKeyById(passId: number): string?
+	if passId == 0 then
+		return nil
+	end
+	for key, def in MonetizationConfig.Passes do
+		if def.id == passId then
+			return key
+		end
+	end
+	return nil
+end
+
 return MonetizationConfig

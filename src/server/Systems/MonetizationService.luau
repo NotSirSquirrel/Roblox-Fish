@@ -37,6 +37,10 @@ local function refreshPasses(player: Player)
 		owned[key] = checkPass(player, key)
 	end
 	if player.Parent then
+		-- Keep passes granted by PromptGamePassPurchaseFinished this session.
+		for key, value in passCache[player] or {} do
+			owned[key] = owned[key] or value
+		end
 		passCache[player] = owned
 		DataService.changed(player)
 	end
@@ -83,8 +87,17 @@ function MonetizationService.start()
 	MarketplaceService.ProcessReceipt = processReceipt
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
-		if purchased and passId ~= 0 then
-			task.spawn(refreshPasses, player)
+		if not purchased then
+			return
+		end
+		-- UserOwnsGamePassAsync caches and can still say false right after a
+		-- purchase, so trust this server-side event for the current session.
+		local key = MonetizationConfig.passKeyById(passId)
+		if key then
+			local cache = passCache[player] or {}
+			cache[key] = true
+			passCache[player] = cache
+			DataService.changed(player)
 		end
 	end)
 
