@@ -85,8 +85,16 @@ modules keep using normal `require(script.Parent.X)` calls.
   Misses and button-mashing drain it. Harder fish have smaller, faster zones.
 - **Keep or sell**: fish go to your bag. Sell at the Sell stall or from the bag
   (B); press **Keep** to protect a fish from Sell All.
-- **Upgrade**: rods (luck, control, max weight), bait (luck, bite speed,
-  rarity boosts) and boats (zone access) in Gear (G). Unlock zones there too.
+- **Upgrade**: 8 rods (luck, control, max weight), bait (luck, bite speed,
+  rarity boosts) and boats in Gear (G). Each rod has its own model built from
+  parts (`shared/Visual/RodModel.luau`), shown as a 3D preview in Gear, and
+  swings when you cast, bite and reel (`client/Controllers/RodAnimator.luau`,
+  code-driven, no animation assets).
+- **Explore**: five zones sit side by side on one island: Willow Cove, Mossy
+  Marsh, Misty Lake, Coral Lagoon and Starfall Bay. A glowing gate blocks the
+  way into each locked zone; walk up to it and hold **Unlock** (coins and a
+  level, plus a boat for the last two). Unlocked zones are also reachable from
+  Gear > Zones > Travel.
 - **Collect**: the collection book (C) tracks species, variants (Normal, Giant,
   Shiny, event-only Festive), best weights and where to find each fish.
 - **Events**: weekly events add limited fish, a Festive variant, bonus luck, a
@@ -109,7 +117,8 @@ modules keep using normal `require(script.Parent.X)` calls.
 | Session-locked saving with retries | `server/Util/ProfileStore.luau`, `server/Systems/DataService.luau` |
 | Remote validation and rate limits | `server/Systems/RemoteService.luau`, `shared/Net/Validate.luau` |
 | Purchases (ProcessReceipt, passes) | `server/Systems/MonetizationService.luau` |
-| Placeholder world from data | `server/Util/WorldBuilder.luau` |
+| Placeholder world from data (island, zones, gates) | `server/Util/WorldBuilder.luau`, `server/Systems/WorldService.luau` |
+| Rod models and animation | `shared/Visual/RodModel.luau`, `client/Controllers/RodAnimator.luau` |
 
 ### Security model
 

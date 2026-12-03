@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AssetIds = require(Shared.AssetIds)
 local Config = require(Shared.Config)
+local RodAnimator = require(script.Parent.RodAnimator)
 local StateController = require(script.Parent.StateController)
 local UIController = require(script.Parent.UIController)
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -121,12 +122,14 @@ local function cast(target: Vector3?)
 	end
 	setPhase("Casting")
 	playSound("Cast")
+	RodAnimator.cast()
 	local result = StateController.request("Cast", target)
 	if result.ok then
 		if (phase :: string) == "Casting" then
 			setPhase("Waiting")
 		end
 	else
+		RodAnimator.reset()
 		setPhase("Idle")
 		if app then
 			app.toast(Format.error(result.err), Theme.Bad)
@@ -137,6 +140,7 @@ end
 local function cancel()
 	if phase == "Waiting" then
 		StateController.request("CancelFishing")
+		RodAnimator.reset()
 		setPhase("Idle")
 	end
 end
@@ -145,6 +149,7 @@ local function reelPress()
 	local miniGame = UIController.miniGame
 	if phase == "Reeling" and miniGame and miniGame.isActive() then
 		miniGame.press()
+		RodAnimator.press()
 	end
 end
 
@@ -162,6 +167,7 @@ local function onBite(params)
 	end
 	setPhase("Reeling")
 	playSound("Bite")
+	RodAnimator.bite()
 	-- Space / gamepad A press the reel without jumping while the game runs.
 	ContextActionService:BindActionAtPriority(REEL_ACTION, function(_, state)
 		if state == Enum.UserInputState.Begin then
@@ -201,6 +207,7 @@ local function onEnded(payload: { [string]: any })
 		miniGame.stop()
 	end
 	setPhase("Idle")
+	RodAnimator.finish(payload.caught == true)
 	local popup = UIController.catchPopup
 	if popup then
 		popup.show(payload)

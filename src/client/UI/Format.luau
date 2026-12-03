@@ -43,6 +43,7 @@ local ERRORS: { [string]: string } = {
 	AlreadyOwned = "You already own that.",
 	BagFull = "Your bag is full. Sell some fish!",
 	ZoneLocked = "That zone is locked.",
+	AlreadyUnlocked = "Already unlocked.",
 	BoatRequired = "You need a boat to reach this zone.",
 	NotWater = "Cast into the water.",
 	Busy = "Finish fishing first.",

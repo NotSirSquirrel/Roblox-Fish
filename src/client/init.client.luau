@@ -7,6 +7,8 @@ local ORDER = {
 	"StateController",
 	"UIController",
 	"FishingController",
+	"ZoneGateController",
+	"RodAnimator",
 }
 
 type Controller = { init: (() -> ())?, start: (() -> ())? }

@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = require(Shared.Data)
 local Types = require(Shared.Types)
 local ZoneUnlock = require(Shared.Logic.ZoneUnlock)
+local RodModel = require(Shared.Visual.RodModel)
 local App = require(script.Parent.App)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
@@ -22,7 +23,37 @@ type Row = {
 	enabled: boolean,
 	color: Color3?,
 	onAction: (() -> ())?,
+	rod: Types.RodDef?, -- show a 3D preview of this rod
 }
+
+-- A small 3D picture of the rod (the same model the player holds).
+local function rodPreview(rod: Types.RodDef, parent: Instance)
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "Preview"
+	viewport.AnchorPoint = Vector2.new(1, 0)
+	viewport.Position = UDim2.new(1, -10, 0, 6)
+	viewport.Size = UDim2.fromOffset(150, 66)
+	viewport.BackgroundTransparency = 1
+	viewport.Ambient = Color3.fromRGB(200, 200, 200)
+	viewport.LightColor = Color3.new(1, 1, 1)
+	viewport.LightDirection = Vector3.new(-1, -1, -1)
+	local model = Instance.new("Model")
+	-- Lay the rod across the frame: tip to the right, tilted up a little.
+	local built = RodModel.build(
+		rod,
+		nil,
+		CFrame.Angles(0, 0, math.rad(12)) * CFrame.Angles(0, math.rad(-90), 0)
+	)
+	RodModel.anchor(built, model)
+	model.Parent = viewport
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	local center = Vector3.new(built.length / 2 - 0.8, 0, 0)
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, built.length * 1.55), center)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	viewport.Parent = parent
+end
 
 function UpgradeScreen.create(app: App.App)
 	local window = Window.new(app.gui, "Gear & Zones")
@@ -58,6 +89,9 @@ function UpgradeScreen.create(app: App.App)
 			Text = table.concat(row.lines, "\n"),
 			Parent = c,
 		})
+		if row.rod then
+			rodPreview(row.rod, c)
+		end
 		if row.action then
 			Ui.button({
 				AnchorPoint = Vector2.new(1, 1),
@@ -98,6 +132,7 @@ function UpgradeScreen.create(app: App.App)
 				card({
 					title = rod.name,
 					lines = lines,
+					rod = rod,
 					action = if equipped then "Equipped" elseif owned then "Equip" else "Buy",
 					enabled = not equipped
 						and (owned or (p.level >= rod.levelRequired and p.coins >= rod.price)),
@@ -154,7 +189,7 @@ function UpgradeScreen.create(app: App.App)
 				card({
 					title = boat.name,
 					lines = {
-						"Boats let you reach new zones.",
+						"Needed to reach the far islands.",
 						if owned
 							then "Owned"
 							else `Level {boat.levelRequired}  -  {Format.coins(boat.price)}`,

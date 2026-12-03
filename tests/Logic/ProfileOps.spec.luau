@@ -121,15 +121,22 @@ describe("ProfileOps gear", function()
 	end)
 
 	it("zone unlock needs level, boat and coins; travel needs unlock", function()
-		profile.level = 8
+		profile.level = 14
 		profile.coins = 100000
-		expect(ProfileOps.unlockZone(profile, Data, "MistyLake").err).toBe("BoatRequired")
-		expect(ProfileOps.travel(profile, Data, "MistyLake").err).toBe("ZoneLocked")
+		expect(ProfileOps.unlockZone(profile, Data, "CoralLagoon").err).toBe("BoatRequired")
+		expect(ProfileOps.travel(profile, Data, "CoralLagoon").err).toBe("ZoneLocked")
 		expect(ProfileOps.buyBoat(profile, Data, "Rowboat").ok).toBe(true)
-		expect(ProfileOps.unlockZone(profile, Data, "MistyLake").ok).toBe(true)
-		expect(ProfileOps.unlockZone(profile, Data, "MistyLake").err).toBe("AlreadyUnlocked")
-		expect(ProfileOps.travel(profile, Data, "MistyLake").ok).toBe(true)
-		expect(profile.currentZone).toBe("MistyLake")
+		expect(ProfileOps.unlockZone(profile, Data, "CoralLagoon").ok).toBe(true)
+		expect(ProfileOps.unlockZone(profile, Data, "CoralLagoon").err).toBe("AlreadyUnlocked")
+		expect(ProfileOps.travel(profile, Data, "CoralLagoon").ok).toBe(true)
+		expect(profile.currentZone).toBe("CoralLagoon")
+	end)
+
+	it("a coins-only zone unlocks without a boat", function()
+		profile.level = 3
+		profile.coins = 400
+		expect(ProfileOps.unlockZone(profile, Data, "MossyMarsh").ok).toBe(true)
+		expect(profile.coins).toBe(0)
 	end)
 end)
 

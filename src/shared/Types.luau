@@ -65,6 +65,7 @@ export type ZoneDef = {
 		waterColor: { number },
 		propDensity: number, -- 0..1
 		trees: boolean,
+		leafColor: { number }?, -- tree leaves; nil = default green
 	},
 }
 
@@ -78,6 +79,13 @@ export type RodDef = {
 	control: number, -- widens the mini-game catch zone (0..1)
 	biteSpeed: number, -- multiplier on bite delay (lower = faster)
 	maxWeight: number, -- kg; heavier fish snap the line
+	-- Placeholder model built from parts (Shared/Visual/RodModel).
+	look: {
+		color: { number }, -- rod blank
+		accent: { number }, -- grip, reel and guides
+		length: number, -- studs
+		glow: boolean, -- neon tip with a light
+	},
 }
 
 export type BaitDef = {

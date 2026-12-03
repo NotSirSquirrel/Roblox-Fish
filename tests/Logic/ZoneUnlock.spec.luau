@@ -6,7 +6,7 @@ local ZoneUnlock = require(Shared.Logic.ZoneUnlock)
 describe("ZoneUnlock", function()
 	it("reports the first missing requirement in order: level, boat, coins", function()
 		local p = ProfileSchema.default() :: any
-		local zone = Data.Zones.MistyLake
+		local zone = Data.Zones.CoralLagoon
 		expect(ZoneUnlock.check(p, zone).reason).toBe("LevelTooLow")
 		p.level = zone.unlock.level
 		expect(ZoneUnlock.check(p, zone).reason).toBe("BoatRequired")
@@ -26,7 +26,7 @@ describe("ZoneUnlock", function()
 	it("nextZone returns the first locked zone", function()
 		local p = ProfileSchema.default()
 		local nextZone = ZoneUnlock.nextZone(p, Data.ZoneList)
-		expect(nextZone and nextZone.id).toBe("MistyLake")
+		expect(nextZone and nextZone.id).toBe("MossyMarsh")
 	end)
 end)
 

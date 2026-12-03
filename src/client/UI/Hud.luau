@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Data = require(Shared.Data)
 local Economy = require(Shared.Logic.Economy)
 local Types = require(Shared.Types)
@@ -67,6 +68,21 @@ function Hud.create(app: App.App, onCast: () -> ()): Hud
 		Parent = xpBack,
 	})
 	Ui.corner(UDim.new(0.5, 0)).Parent = xpFill
+
+	-- Bottom-left: build number, so playtest reports say which code ran.
+	Ui.label({
+		Name = "Build",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -6),
+		Size = UDim2.fromOffset(200, 16),
+		TextSize = 12,
+		Font = Theme.BodyFont,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextTransparency = 0.4,
+		TextStrokeTransparency = 0.7,
+		Text = "build " .. Config.BUILD,
+		Parent = root,
+	})
 
 	-- Top-centre: zone, time and weather; event banner under it.
 	local worldLabel = Ui.label({

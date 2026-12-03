@@ -14,6 +14,7 @@ local BagScreen = require(UI.BagScreen)
 local CatchPopup = require(UI.CatchPopup)
 local CollectionBook = require(UI.CollectionBook)
 local EventScreen = require(UI.EventScreen)
+local Format = require(UI.Format)
 local Hud = require(UI.Hud)
 local MiniGameUI = require(UI.MiniGameUI)
 local ShopScreen = require(UI.ShopScreen)
@@ -215,10 +216,25 @@ function UIController.start()
 	assert(app, "UIController.init must run first")
 
 	-- World stalls carry an OpenUI attribute naming the window to open.
+	-- Zone gates carry an UnlockZone attribute naming the zone to unlock.
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local target = prompt:GetAttribute("OpenUI")
 		if type(target) == "string" then
 			app.openWindow(target)
+		end
+		local zoneId = prompt:GetAttribute("UnlockZone")
+		if type(zoneId) == "string" then
+			local state = StateController.state
+			if state and state.profile.zones[zoneId] then
+				app.toast("Already unlocked. Walk on through!", Theme.Good)
+				return
+			end
+			local result = StateController.request("UnlockZone", zoneId)
+			if result.ok then
+				app.toast(`{prompt.ObjectText} unlocked!`, Theme.Good)
+			else
+				app.toast(Format.error(result.err), Theme.Bad)
+			end
 		end
 	end)
 

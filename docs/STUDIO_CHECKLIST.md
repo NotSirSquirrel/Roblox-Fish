@@ -14,9 +14,23 @@ art. Tick them off as you go.
       (otherwise saving falls back to memory and a warning is printed).
 - [ ] Press **Play**. Expect: no red errors in Output; the line
       `[Data] ...` must not appear (that means a data table is invalid).
-- [ ] The world appears: Willow Cove (water, sand, dock, stalls, trees, rocks,
-      lanterns) at the origin and Misty Lake about 420 studs east.
-- [ ] You spawn at the foot of the Willow Cove dock.
+- [ ] The bottom-left of the screen shows the build number (it should match
+      `Config.BUILD`), and Output prints `[CozyFishing] build ...`.
+- [ ] The world appears: one island with five zones in a row along +X
+      (Willow Cove at the origin, then Mossy Marsh, Misty Lake, Coral Lagoon,
+      Starfall Bay), each with water, shore, dock, stalls and props.
+- [ ] You spawn at the foot of the Willow Cove dock. No tall grass.
+- [ ] Walk east: a glowing gate with a sign blocks Mossy Marsh. Hold
+      **Unlock** with too few coins: an error toast. With enough: the gate
+      disappears for you and you can walk through.
+- [ ] Try to get past a locked gate (jump, climb): within a second you are
+      sent back with a "locked" message.
+- [ ] The rod in your hand is a multi-part model; Gear > Rods shows a 3D
+      picture of every rod; buying and equipping a rod changes the model.
+- [ ] The rod swings back and forward on cast, dips on a bite, lifts on each
+      reel press and on a catch. If it points down or backwards, flip the sign
+      in `RodModel.grip`.
+- [ ] The self-test report in Output shows 0 failed.
 
 ## 2. Core loop
 

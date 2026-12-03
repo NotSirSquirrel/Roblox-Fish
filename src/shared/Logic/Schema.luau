@@ -204,8 +204,12 @@ function Schema.validate(data: DataSet): { string }
 				waterColor = "table",
 				propDensity = "number",
 				trees = "boolean",
+				leafColor = "?table",
 			})
 			color(errors, w .. ".world.waterColor", z.world.waterColor)
+			if z.world.leafColor ~= nil then
+				color(errors, w .. ".world.leafColor", z.world.leafColor)
+			end
 		end
 	end
 	local firstZone = data.ZoneList[1]
@@ -370,8 +374,22 @@ function Schema.validate(data: DataSet): { string }
 			control = "number",
 			biteSpeed = "number",
 			maxWeight = "number",
+			look = "table",
 		})
 		nonNegative(errors, w, r, { "price", "levelRequired", "luck", "control" })
+		if type(r.look) == "table" then
+			checkFields(
+				errors,
+				w .. ".look",
+				r.look,
+				{ color = "table", accent = "table", length = "number", glow = "boolean" }
+			)
+			color(errors, w .. ".look.color", r.look.color)
+			color(errors, w .. ".look.accent", r.look.accent)
+			if type(r.look.length) == "number" and (r.look.length < 4 or r.look.length > 14) then
+				table.insert(errors, `{w}: look.length must be 4..14 studs`)
+			end
+		end
 		if type(r.biteSpeed) == "number" and r.biteSpeed <= 0 then
 			table.insert(errors, `{w}: biteSpeed must be > 0`)
 		end

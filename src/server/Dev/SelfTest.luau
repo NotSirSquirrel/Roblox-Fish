@@ -19,11 +19,12 @@ local DataService = require(script.Parent.Parent.Systems.DataService)
 local FishingService = require(script.Parent.Parent.Systems.FishingService)
 local RemoteService = require(script.Parent.Parent.Systems.RemoteService)
 local WorldService = require(script.Parent.Parent.Systems.WorldService)
+local WorldBuilder = require(script.Parent.Parent.Util.WorldBuilder)
 local Types = require(Shared.Types)
 
 local SelfTest = {}
 
-local GROUND_Y = 4 -- keep in sync with WorldBuilder
+local GROUND_Y = WorldBuilder.GROUND_Y
 local PLAYER_WAIT = 30
 
 local lines: { string } = {}
@@ -225,6 +226,14 @@ local function checkPlayer(player: Player)
 
 	local rod = findRod(player)
 	check("player has the fishing rod", rod ~= nil, "no Tool named " .. Config.ROD_TOOL_NAME)
+	if rod then
+		local handle = rod:FindFirstChild("Handle")
+		check(
+			"rod model is built (handle, tip, several parts)",
+			handle ~= nil and handle:FindFirstChild("Tip") ~= nil and #rod:GetChildren() >= 8,
+			`{#rod:GetChildren()} children`
+		)
+	end
 
 	local bad = RemoteService.call("Cast", player, "not a position")
 	check("server rejects a bad cast", bad.err == "BadRequest", `got {bad.err}`)
@@ -285,7 +294,7 @@ end
 
 function SelfTest.run()
 	task.wait(1) -- let systems finish starting
-	table.insert(lines, "===== COZY FISHING SELF-TEST (Studio only) =====")
+	table.insert(lines, `===== COZY FISHING SELF-TEST (Studio only), build {Config.BUILD} =====`)
 
 	section("Data", function()
 		check("data tables loaded", #Data.ZoneList > 0 and #Data.FishList > 0)
@@ -295,6 +304,45 @@ function SelfTest.run()
 			checkZone(zone)
 		end)
 	end
+	section("Island and gates", function()
+		local gates: { [string]: boolean } = {}
+		for _, g in CollectionService:GetTagged("ZoneGate") do
+			local id = g:GetAttribute("ZoneId")
+			if type(id) == "string" then
+				gates[id] = true
+			end
+		end
+		for i, zone in Data.ZoneList do
+			local b = WorldService.bounds(zone.id)
+			if b then
+				check(
+					`{zone.id}: position lookup finds this zone`,
+					WorldService.zoneAtPosition(b.spawn.Position) == zone.id,
+					`got {WorldService.zoneAtPosition(b.spawn.Position)}`
+				)
+			end
+			if i > 1 then
+				check(`{zone.id}: has an unlock gate`, gates[zone.id] == true)
+				local prev = WorldService.bounds(Data.ZoneList[i - 1].id)
+				if prev and b then
+					local seam = ((prev.center.X + prev.outerHalfX) + (b.center.X - b.outerHalfX))
+						/ 2
+					local probe = Vector3.new(seam, GROUND_Y - 2, b.center.Z + b.outerHalfZ - 10)
+					local mat, occ = voxelAt(probe)
+					check(
+						`land joins {Data.ZoneList[i - 1].id} and {zone.id}`,
+						occ > 0 and mat ~= Enum.Material.Water,
+						`found {mat.Name} at {fmt(probe)}`
+					)
+				end
+			end
+		end
+		check(
+			"template Baseplate is gone",
+			workspace:FindFirstChild("Baseplate") == nil,
+			"a part named Baseplate is still in Workspace"
+		)
+	end)
 	section("Terrain", function()
 		local okRead, decoration = pcall(function()
 			return (workspace.Terrain :: any).Decoration

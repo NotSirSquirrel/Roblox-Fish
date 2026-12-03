@@ -12,6 +12,7 @@ local Economy = require(Shared.Logic.Economy)
 local ProfileOps = require(Shared.Logic.ProfileOps)
 local Types = require(Shared.Types)
 local Validate = require(Shared.Net.Validate)
+local RodModel = require(Shared.Visual.RodModel)
 local DataService = require(script.Parent.DataService)
 local EnvironmentService = require(script.Parent.EnvironmentService)
 local EventService = require(script.Parent.EventService)
@@ -83,7 +84,7 @@ end
 
 -- The rod is a backpack Tool (slot 1) so players can put it away. Casting
 -- needs it equipped. Rebuilt when the rod or rod skin changes; keeps whether
--- it was equipped. Placeholder part until a mesh is swapped in (Phase 4).
+-- it was equipped. The model is built from parts (Shared/Visual/RodModel).
 function PlayerService.refreshRod(player: Player, equip: boolean?)
 	local character = player.Character
 	local profile = DataService.get(player)
@@ -105,27 +106,19 @@ function PlayerService.refreshRod(player: Player, equip: boolean?)
 		end
 	end
 
+	local rodDef = Data.Rods[profile.equippedRod] or Data.RodList[1]
 	local tool = Instance.new("Tool")
 	tool.Name = Config.ROD_TOOL_NAME
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
-	tool.ToolTip = "Equip to fish"
-	-- Hold the rod near its butt end, pointing forward.
-	tool.Grip = CFrame.new(0, 0, 2.8)
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.25, 0.25, 7)
-	handle.Material = Enum.Material.Wood
-	handle.Color = cosmeticColor(profile, "RodSkin", Color3.fromRGB(140, 95, 60))
-	handle.CanCollide = false
-	handle.CanQuery = false
-	handle.CanTouch = false
-	handle.Massless = true
-	handle.Parent = tool
-	local tip = Instance.new("Attachment")
-	tip.Name = "Tip"
-	tip.Position = Vector3.new(0, 0, -3.5)
-	tip.Parent = handle
+	tool.ToolTip = rodDef.name
+	tool.Grip = RodModel.grip(Config.ROD_REST_PITCH)
+	local skinId = profile.equippedCosmetics.RodSkin
+	local skin = if skinId and Data.Cosmetics[skinId]
+		then cosmeticColor(profile, "RodSkin", Color3.new())
+		else nil
+	local built = RodModel.build(rodDef, skin)
+	RodModel.weld(built, tool)
 	local unequipped = tool.Unequipped:Connect(function()
 		if not tool:GetAttribute("Replaced") and tool:IsDescendantOf(game) then
 			FishingService.cancel(player) -- putting the rod away reels in
@@ -187,6 +180,7 @@ function PlayerService.start()
 	for _, player in Players:GetPlayers() do
 		setupPlayer(player)
 	end
+	print(`[CozyFishing] build {Config.BUILD}`)
 	DataService.ProfileLoaded:Connect(function(player)
 		-- The character can spawn before the profile loads; give the rod now
 		-- unless onCharacterAdded already did.
@@ -236,6 +230,39 @@ function PlayerService.start()
 			DataService.changed(player)
 		end
 		return result
+	end)
+
+	-- Locked zones: the gate is solid on the server, but character physics run
+	-- on the client, so also move anyone found inside a zone they have not
+	-- unlocked back to a zone they own.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, player in Players:GetPlayers() do
+				local profile = DataService.get(player)
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				if profile and character and root and root:IsA("BasePart") then
+					local zoneId = WorldService.zoneAtPosition(root.Position)
+					if zoneId and not profile.zones[zoneId] then
+						local home = if profile.zones[profile.currentZone]
+							then profile.currentZone
+							else Config.STARTING_ZONE
+						local spawnCf = WorldService.spawnFor(home)
+						if spawnCf then
+							FishingService.cancel(player)
+							character:PivotTo(spawnCf)
+							local zone = Data.Zones[zoneId]
+							RemoteService.fire(
+								"Notify",
+								player,
+								`{if zone then zone.name else "That area"} is locked. Unlock it at the gate.`
+							)
+						end
+					end
+				end
+			end
+		end
 	end)
 
 	-- Broadcast time/weather/events every few seconds.

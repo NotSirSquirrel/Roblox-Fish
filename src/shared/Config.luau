@@ -3,6 +3,10 @@
 -- and the server never trusts a client-reported value from this file.
 
 local Config = {
+	-- Shown on the HUD and printed at server start, so a playtest report says
+	-- which code was running. Bump when pushing a playtest build.
+	BUILD = "0.3.0",
+
 	-- Saving
 	DATASTORE_NAME = "PlayerData_v1",
 	AUTOSAVE_INTERVAL = 60, -- seconds
@@ -28,6 +32,7 @@ local Config = {
 
 	-- Fishing
 	ROD_TOOL_NAME = "Fishing Rod", -- backpack Tool; must be equipped to cast
+	ROD_REST_PITCH = 20, -- degrees the held rod points up (client animates from here)
 	BITE_DELAY_MIN = 3, -- seconds, before rod/bait modifiers
 	BITE_DELAY_MAX = 9,
 	BITE_DELAY_FLOOR = 1.5,
