@@ -36,7 +36,7 @@ function WorldService.init()
 	end
 	if #Data.ZoneList > 0 then
 		local ok, err = pcall(
-			WorldBuilder.buildLand,
+			WorldBuilder.buildLand :: any,
 			minX,
 			maxX,
 			halfZ,
@@ -63,7 +63,8 @@ function WorldService.init()
 		local cur = bounds[Data.ZoneList[i].id]
 		if prev and cur then
 			local seam = ((prev.center.X + prev.outerHalfX) + (cur.center.X - cur.outerHalfX)) / 2
-			local ok, err = pcall(WorldBuilder.buildGate, seam, halfZ, Data.ZoneList[i], world)
+			local ok, err =
+				pcall(WorldBuilder.buildGate :: any, seam, halfZ, Data.ZoneList[i], world)
 			if not ok then
 				warn(`[WorldService] failed to build gate {Data.ZoneList[i].id}: {err}`)
 			end
