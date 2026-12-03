@@ -27,6 +27,8 @@ local shake = 0 -- shake amplitude in degrees, decays
 local bobbing = false -- gentle bob while waiting for a bite
 local clock = 0
 local token = 0 -- cancels older sequences
+local lastAngle = math.huge -- last angle written to the Grip
+local lastRod: Tool? = nil
 
 local function heldRod(): Tool?
 	local character = player.Character
@@ -103,7 +105,13 @@ local function step(dt: number)
 	shake *= math.exp(-dt * 3)
 	local bob = if bobbing then math.sin(clock * 2) * 2 else 0
 	local jitter = if shake > 0.05 then math.sin(clock * 45) * shake else 0
-	rod.Grip = RodModel.grip(pitch + kick + bob + jitter)
+	local angle = pitch + kick + bob + jitter
+	-- Each Grip write re-applies the hand weld; skip it while at rest.
+	if rod ~= lastRod or math.abs(angle - lastAngle) > 0.05 then
+		rod.Grip = RodModel.grip(angle)
+		lastAngle = angle
+		lastRod = rod
+	end
 end
 
 function RodAnimator.init() end

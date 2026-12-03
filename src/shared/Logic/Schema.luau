@@ -4,6 +4,7 @@
 -- invariants. Returns a list of human-readable errors (empty = valid).
 -- Runs in CI (`lune run tests/run.luau Schema`) and when the server starts.
 
+local Config = require(script.Parent.Parent.Config)
 local MonetizationConfig = require(script.Parent.Parent.MonetizationConfig)
 
 local Schema = {}
@@ -207,8 +208,47 @@ function Schema.validate(data: DataSet): { string }
 				leafColor = "?table",
 			})
 			color(errors, w .. ".world.waterColor", z.world.waterColor)
+			local o, ws = z.world.origin, z.world.waterSize
+			if
+				type(o) == "table"
+				and type(ws) == "table"
+				and type(z.world.shoreWidth) == "number"
+			then
+				if o[1] % 4 ~= 0 or o[2] ~= 0 or o[3] ~= 0 then
+					table.insert(
+						errors,
+						`{w}: world.origin must be (multiple of 4, 0, 0); zones sit along X`
+					)
+				end
+				if ws[1] % 8 ~= 0 or ws[2] % 8 ~= 0 or z.world.shoreWidth % 8 ~= 0 then
+					table.insert(
+						errors,
+						`{w}: waterSize and shoreWidth must be multiples of 8 (voxel grid)`
+					)
+				end
+			end
 			if z.world.leafColor ~= nil then
 				color(errors, w .. ".world.leafColor", z.world.leafColor)
+			end
+		end
+	end
+	-- Neighbouring zones' ground rings must not overlap (a ring would cover
+	-- the next zone's lake).
+	for i = 2, #data.ZoneList do
+		local a, b = data.ZoneList[i - 1], data.ZoneList[i]
+		local ok = type(a.world) == "table"
+			and type(b.world) == "table"
+			and type(a.world.origin) == "table"
+			and type(b.world.origin) == "table"
+		if ok then
+			local function half(z: any): number
+				return z.world.waterSize[1] / 2 + z.world.shoreWidth + Config.ZONE_RING
+			end
+			if a.world.origin[1] + half(a) > b.world.origin[1] - half(b) then
+				table.insert(
+					errors,
+					`Zones: '{a.id}' and '{b.id}' overlap; move '{b.id}' further along X`
+				)
 			end
 		end
 	end

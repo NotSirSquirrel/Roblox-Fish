@@ -242,13 +242,16 @@ function PlayerService.start()
 				local profile = DataService.get(player)
 				local character = player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart")
-				if profile and character and root and root:IsA("BasePart") then
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				local alive = humanoid ~= nil and humanoid.Health > 0
+				if profile and character and alive and root and root:IsA("BasePart") then
 					local zoneId = WorldService.zoneAtPosition(root.Position)
 					if zoneId and not profile.zones[zoneId] then
 						local home = if profile.zones[profile.currentZone]
 							then profile.currentZone
 							else Config.STARTING_ZONE
 						local spawnCf = WorldService.spawnFor(home)
+							or WorldService.spawnFor(Config.STARTING_ZONE)
 						if spawnCf then
 							FishingService.cancel(player)
 							character:PivotTo(spawnCf)

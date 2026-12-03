@@ -19,6 +19,9 @@ local Config = {
 	-- Never runs in a live server.
 	SELF_TEST_IN_STUDIO = true,
 
+	-- World: ground around each zone's shore, in studs (multiple of 4).
+	ZONE_RING = 60,
+
 	-- Starting state
 	STARTING_COINS = 50,
 	STARTING_ROD = "WillowRod",

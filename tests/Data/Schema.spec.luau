@@ -56,6 +56,23 @@ describe("Schema", function()
 		expect(#Data.EventList).toBeAtLeast(1)
 	end)
 
+	it("catches overlapping and off-grid zones", function()
+		local zones = clone(Data.ZoneList)
+		local world = table.clone(zones[2].world)
+		world.origin = { 300, 0, 0 } -- ring overlaps Willow Cove's
+		zones[2].world = world
+		local errors = Schema.validate(dataWith({ ZoneList = zones }))
+		expect(hasError(errors, "overlap")).toBe(true)
+
+		local zones2 = clone(Data.ZoneList)
+		local world2 = table.clone(zones2[2].world)
+		world2.waterSize = { 142, 120 }
+		zones2[2].world = world2
+		expect(hasError(Schema.validate(dataWith({ ZoneList = zones2 })), "multiples of 8")).toBe(
+			true
+		)
+	end)
+
 	it("catches duplicate ids", function()
 		local fish = clone(Data.FishList)
 		fish[2].id = fish[1].id

@@ -36,7 +36,18 @@ end
 function ZoneGateController.init() end
 
 function ZoneGateController.start()
-	CollectionService:GetInstanceAddedSignal(TAG):Connect(apply)
+	CollectionService:GetInstanceAddedSignal(TAG):Connect(function(gate)
+		apply(gate)
+		-- With streaming, the gate's prompt can arrive after the wall.
+		local model = gate.Parent
+		if model then
+			model.DescendantAdded:Connect(function(d)
+				if d:IsA("ProximityPrompt") then
+					apply(gate)
+				end
+			end)
+		end
+	end)
 	StateController.Changed:Connect(applyAll)
 	applyAll()
 end

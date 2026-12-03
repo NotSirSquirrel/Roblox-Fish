@@ -26,8 +26,24 @@ type Row = {
 	rod: Types.RodDef?, -- show a 3D preview of this rod
 }
 
+-- Built once per rod and re-parented on every render (about a dozen parts
+-- each, so rebuilding them on every coin change would be wasteful).
+local previews: { [string]: ViewportFrame } = {}
+
+-- Takes the cached previews out of the grid so Ui.clear does not destroy them.
+local function detachPreviews()
+	for _, viewport in previews do
+		viewport.Parent = nil
+	end
+end
+
 -- A small 3D picture of the rod (the same model the player holds).
 local function rodPreview(rod: Types.RodDef, parent: Instance)
+	local cached = previews[rod.id]
+	if cached then
+		cached.Parent = parent
+		return
+	end
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "Preview"
 	viewport.AnchorPoint = Vector2.new(1, 0)
@@ -53,6 +69,7 @@ local function rodPreview(rod: Types.RodDef, parent: Instance)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	viewport.Parent = parent
+	previews[rod.id] = viewport
 end
 
 function UpgradeScreen.create(app: App.App)
@@ -117,6 +134,7 @@ function UpgradeScreen.create(app: App.App)
 			return
 		end
 		local p = state.profile
+		detachPreviews()
 		Ui.clear(grid)
 		if currentTab == "Rods" then
 			for i, rod in Data.RodList do

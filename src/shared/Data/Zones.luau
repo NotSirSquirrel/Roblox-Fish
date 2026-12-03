@@ -4,8 +4,9 @@
 -- Zones sit side by side along +X on one continuous island; a gate between
 -- neighbours blocks the way until the zone is unlocked (coins + level, and a
 -- boat for the far islands). Keep each origin far enough from its neighbour
--- that the ground rings (waterSize/2 + shoreWidth + 60) do not overlap, and
--- keep positions and sizes multiples of 4 (the terrain voxel size).
+-- that the ground rings (waterSize/2 + shoreWidth + Config.ZONE_RING) do not
+-- overlap; origins must be multiples of 4 (the terrain voxel size) with y and
+-- z at 0, and waterSize and shoreWidth multiples of 8. Schema checks all this.
 local Types = require(script.Parent.Parent.Types)
 
 local rows: { Types.ZoneDef } = {
@@ -36,7 +37,7 @@ local rows: { Types.ZoneDef } = {
 		luck = 0.05,
 		world = {
 			origin = { 352, 0, 0 },
-			waterSize = { 140, 120 },
+			waterSize = { 144, 120 },
 			shoreWidth = 40,
 			groundMaterial = "LeafyGrass",
 			shoreMaterial = "Mud",
@@ -93,7 +94,7 @@ local rows: { Types.ZoneDef } = {
 		luck = 0.35,
 		world = {
 			origin = { 1516, 0, 0 },
-			waterSize = { 180, 160 },
+			waterSize = { 184, 160 },
 			shoreWidth = 40,
 			groundMaterial = "LeafyGrass",
 			shoreMaterial = "Pebble",

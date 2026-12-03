@@ -15,6 +15,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Rng = require(Shared.Logic.Rng)
 local Types = require(Shared.Types)
 
@@ -23,7 +24,7 @@ local WorldBuilder = {}
 -- Heights are multiples of 4 (the terrain voxel size) so edges come out clean.
 local GROUND_Y = 4 -- ground height above the water surface
 WorldBuilder.GROUND_Y = GROUND_Y
-WorldBuilder.RING = 60 -- ground beyond the shore on every side
+WorldBuilder.RING = Config.ZONE_RING -- ground beyond the shore on every side
 
 export type ZoneBounds = {
 	id: string,
@@ -33,7 +34,8 @@ export type ZoneBounds = {
 	surfaceY: number,
 	spawn: CFrame,
 	dockEnd: Vector3,
-	-- Half extents of the whole zone (water + shore + ground ring).
+	-- Half extents of the whole zone: water, then a band of shoreWidth (the
+	-- inner half is beach, the outer half is ground), then the ground ring.
 	outerHalfX: number,
 	outerHalfZ: number,
 }
