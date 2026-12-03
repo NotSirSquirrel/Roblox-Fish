@@ -1,7 +1,7 @@
 --!strict
 -- Input and flow for fishing on the client:
---   Idle     -> rod equipped (slot 1); hold the mouse / a touch on the world,
---               the Cast button or gamepad X -> Charging
+--   Idle     -> rod equipped (slot 1); hold the mouse on the world, the Cast
+--               button or gamepad R2 -> Charging
 --   Charging -> a power bar fills; release casts in the direction the
 --               character faces, further the longer it was held -> Cast
 --   Waiting -> server sends Bite -> mini-game starts
@@ -11,6 +11,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -227,6 +228,7 @@ end
 
 local chargeStart = 0
 local lastReleaseAt = 0
+local chargeInput: InputObject? = nil -- only this input's release casts
 local chargeBar: Frame? = nil
 local chargeFill: Frame? = nil
 local chargeConn: RBXScriptConnection? = nil
@@ -274,7 +276,9 @@ local function stopChargeUi()
 	end
 end
 
-local function startCharge()
+local cancelCharge: () -> ()
+
+local function startCharge(input: InputObject)
 	if phase ~= "Idle" or UIController.anyWindowOpen() then
 		return
 	end
@@ -288,10 +292,16 @@ local function startCharge()
 	buildChargeBar()
 	setPhase("Charging")
 	chargeStart = os.clock()
+	chargeInput = input
 	if chargeBar then
 		chargeBar.Visible = true
 	end
 	chargeConn = RunService.RenderStepped:Connect(function()
+		-- Never get stuck charging (missed release, rod put away).
+		if not rodEquipped() or os.clock() - chargeStart > Config.CAST_CHARGE_TIME + 3 then
+			cancelCharge()
+			return
+		end
 		local power = chargePower()
 		local fill = chargeFill
 		if fill then
@@ -302,22 +312,24 @@ local function startCharge()
 	end)
 end
 
-local function releaseCharge()
-	if phase ~= "Charging" then
+local function releaseCharge(input: InputObject)
+	if phase ~= "Charging" or input ~= chargeInput then
 		return
 	end
+	chargeInput = nil
 	local power = chargePower()
 	lastReleaseAt = os.clock()
 	stopChargeUi()
 	setPhase("Idle")
 	RodAnimator.cast()
 	cast(castTarget(power))
-	if phase == "Idle" then
+	if (phase :: Phase) == "Idle" then
 		RodAnimator.reset() -- the cast was refused
 	end
 end
 
-local function cancelCharge()
+function cancelCharge()
+	chargeInput = nil
 	if phase == "Charging" then
 		stopChargeUi()
 		setPhase("Idle")
@@ -346,7 +358,7 @@ function FishingController.start()
 		hud.castButton.InputBegan:Connect(function(input)
 			local t = input.UserInputType
 			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-				startCharge()
+				startCharge(input)
 			end
 		end)
 	end
@@ -357,29 +369,23 @@ function FishingController.start()
 		end
 		local isClick = input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
-		if input.KeyCode == Enum.KeyCode.ButtonX then
-			startCharge()
+		-- Gamepad: right trigger (X is taken by stall and gate prompts).
+		if input.KeyCode == Enum.KeyCode.ButtonR2 then
+			startCharge(input)
 		elseif isClick then
 			if phase == "Reeling" then
 				reelPress()
 			elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 				-- Touches on the world turn the camera on phones; there the
 				-- Cast button charges instead.
-				startCharge()
+				startCharge(input)
 			end
 		end
 	end)
 	-- Release anywhere (even off the button or over UI) casts.
-	UserInputService.InputEnded:Connect(function(input)
-		local t = input.UserInputType
-		if
-			t == Enum.UserInputType.MouseButton1
-			or t == Enum.UserInputType.Touch
-			or input.KeyCode == Enum.KeyCode.ButtonX
-		then
-			releaseCharge()
-		end
-	end)
+	UserInputService.InputEnded:Connect(releaseCharge)
+	UserInputService.WindowFocusReleased:Connect(cancelCharge)
+	GuiService.MenuOpened:Connect(cancelCharge)
 
 	StateController.Bite:Connect(onBite)
 	StateController.FishingEnded:Connect(onEnded)

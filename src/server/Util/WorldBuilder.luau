@@ -322,7 +322,7 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	)
 	terrain:FillBlock(
 		CFrame.new(origin - Vector3.new(0, LAKE_DEPTH / 2, 0)),
-		Vector3.new(waterX, 16, waterZ),
+		Vector3.new(waterX, LAKE_DEPTH, waterZ),
 		Enum.Material.Water
 	)
 	if isFirst then

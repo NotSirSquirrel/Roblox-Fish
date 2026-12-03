@@ -121,8 +121,9 @@ local function spawnBobber(player: Player, target: Vector3, zoneId: string)
 	-- Fishing line from the rod tip to the bobber.
 	local rod = character and character:FindFirstChild(Config.ROD_TOOL_NAME)
 	local handle = rod and rod:FindFirstChild("Handle")
-	local tip = handle and handle:FindFirstChild("Tip")
-	if tip and tip:IsA("Attachment") then
+	local tipInst = handle and handle:FindFirstChild("Tip")
+	local tip: Attachment? = if tipInst and tipInst:IsA("Attachment") then tipInst else nil
+	if tip then
 		local a1 = Instance.new("Attachment")
 		a1.Parent = bobber
 		local beam = Instance.new("Beam")
@@ -135,10 +136,11 @@ local function spawnBobber(player: Player, target: Vector3, zoneId: string)
 		beam.Parent = bobber
 	end
 	-- Fly from the rod tip to the water in an arc, then splash.
-	local from = if tip and tip:IsA("Attachment")
+	local from = if tip
 		then tip.WorldPosition
 		else (if character then character:GetPivot().Position else landAt)
 	bobber.Position = from
+	bobber:SetAttribute("Rest", landAt)
 	model.Parent = workspace
 	bobbers[player] = model
 	local distance = (landAt - from).Magnitude
@@ -167,7 +169,8 @@ local function dipBobber(player: Player)
 	if not bobber or not bobber:IsA("BasePart") then
 		return
 	end
-	local rest = bobber.Position
+	local restAttr = bobber:GetAttribute("Rest")
+	local rest = if typeof(restAttr) == "Vector3" then restAttr else bobber.Position
 	task.spawn(function()
 		for _ = 1, 3 do
 			if not bobber.Parent then
