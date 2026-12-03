@@ -10,11 +10,13 @@ local Types = require(Shared.Types)
 local Validate = require(Shared.Net.Validate)
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
+local FishingService = require(script.Parent.FishingService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(script.Parent.RemoteService)
 
 local ShopService = {}
 
+local BUSY = { ok = false, err = "Busy" }
 local BAD_REQUEST = table.freeze({ ok = false, err = "BadRequest" })
 
 -- Binds a remote whose handler needs a loaded profile; marks the profile
@@ -60,6 +62,9 @@ function ShopService.start()
 	end)
 
 	bindProfile("BuyRod", function(player, profile, rodId)
+		if FishingService.isBusy(player) then
+			return BUSY
+		end
 		if not Validate.id(rodId) then
 			return BAD_REQUEST
 		end
@@ -71,6 +76,9 @@ function ShopService.start()
 	end)
 
 	bindProfile("EquipRod", function(player, profile, rodId)
+		if FishingService.isBusy(player) then
+			return BUSY
+		end
 		if not Validate.id(rodId) then
 			return BAD_REQUEST
 		end
@@ -88,7 +96,10 @@ function ShopService.start()
 		return ProfileOps.buyBait(profile, Data, baitId :: string, packs :: number)
 	end)
 
-	bindProfile("EquipBait", function(_, profile, baitId)
+	bindProfile("EquipBait", function(player, profile, baitId)
+		if FishingService.isBusy(player) then
+			return BUSY
+		end
 		if baitId ~= nil and not Validate.id(baitId) then
 			return BAD_REQUEST
 		end
@@ -110,6 +121,9 @@ function ShopService.start()
 	end)
 
 	bindProfile("EquipCosmetic", function(player, profile, cosmeticId)
+		if FishingService.isBusy(player) then
+			return BUSY
+		end
 		if not Validate.id(cosmeticId) then
 			return BAD_REQUEST
 		end

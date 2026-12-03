@@ -53,6 +53,9 @@ art. Tick them off as you go.
 - [ ] Send `SubmitReel` with fake perfect press times right after a bite:
       rejected (times later than real elapsed time), the fish escapes.
 - [ ] Cast at a point far away or not on water: `TooFar` / `NotWater`.
+- [ ] Press 1 to put the rod away: casting shows "Equip your fishing rod first";
+      putting it away while fishing reels in.
+- [ ] The lake is visible from spawn (water, sand shore, dock), with no tall grass.
 - [ ] Cast into Misty Lake before unlocking it: `ZoneLocked`.
 
 ## 5. Monetization (after creating products on the website)

@@ -89,8 +89,9 @@ local function spawnBobber(player: Player, target: Vector3, zoneId: string)
 		else Color3.fromRGB(230, 50, 50)
 	bobber.Parent = model
 	-- Fishing line from the rod tip to the bobber.
-	local rod = character and character:FindFirstChild("FishingRod")
-	local tip = rod and rod:FindFirstChild("Tip")
+	local rod = character and character:FindFirstChild(Config.ROD_TOOL_NAME)
+	local handle = rod and rod:FindFirstChild("Handle")
+	local tip = handle and handle:FindFirstChild("Tip")
 	if tip and tip:IsA("Attachment") then
 		local a1 = Instance.new("Attachment")
 		a1.Parent = bobber
@@ -286,6 +287,10 @@ local function onCast(player: Player, target: unknown): { [string]: any }
 	if not root then
 		return { ok = false, err = "NoCharacter" }
 	end
+	local rodTool = (root.Parent :: Instance):FindFirstChild(Config.ROD_TOOL_NAME)
+	if not (rodTool and rodTool:IsA("Tool")) then
+		return { ok = false, err = "NoRod" }
+	end
 	local flat = Vector3.new(point.X - root.Position.X, 0, point.Z - root.Position.Z)
 	if flat.Magnitude > CAST_RANGE then
 		return { ok = false, err = "TooFar" }
@@ -350,6 +355,13 @@ local function onAuto(player: Player): { [string]: any }
 		return { ok = false, err = outcome.err }
 	end
 	return resolve(player, outcome)
+end
+
+-- True while a cast is out or a fish is on the line. Gear changes wait until
+-- the player is idle so the rod and bait stay fixed for the whole catch.
+function FishingService.isBusy(player: Player): boolean
+	local s = sessions[player]
+	return s ~= nil and s.state ~= "Idle"
 end
 
 -- Ends any fishing in progress (used by travel). Safe to call when idle.

@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Data = require(Shared.Data)
 local Economy = require(Shared.Logic.Economy)
 local ProfileOps = require(Shared.Logic.ProfileOps)
@@ -80,37 +81,67 @@ local function cosmeticColor(profile: Types.Profile, kind: string, fallback: Col
 	return fallback
 end
 
--- Simple rod welded to the right hand (replaced by a mesh in Phase 4).
-function PlayerService.refreshRod(player: Player)
+-- The rod is a backpack Tool (slot 1) so players can put it away. Casting
+-- needs it equipped. Rebuilt when the rod or rod skin changes; keeps whether
+-- it was equipped. Placeholder part until a mesh is swapped in (Phase 4).
+function PlayerService.refreshRod(player: Player, equip: boolean?)
 	local character = player.Character
 	local profile = DataService.get(player)
-	local hand = character
-		and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-	if not character or not profile or not hand or not hand:IsA("BasePart") then
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not character or not profile or not humanoid or not backpack then
 		return
 	end
-	local old = character:FindFirstChild("FishingRod")
-	if old then
-		old:Destroy()
+	local wasEquipped = equip == true
+	local containers: { Instance } = { character, backpack }
+	for _, container in containers do
+		local old = container:FindFirstChild(Config.ROD_TOOL_NAME)
+		if old and old:IsA("Tool") then
+			if container == character then
+				wasEquipped = true
+			end
+			old:SetAttribute("Replaced", true)
+			old:Destroy()
+		end
 	end
-	local rod = Instance.new("Part")
-	rod.Name = "FishingRod"
-	rod.Size = Vector3.new(0.25, 0.25, 7)
-	rod.Material = Enum.Material.Wood
-	rod.Color = cosmeticColor(profile, "RodSkin", Color3.fromRGB(140, 95, 60))
-	rod.CanCollide = false
-	rod.CanQuery = false
-	rod.Massless = true
-	rod.CFrame = hand.CFrame * CFrame.new(0, -0.6, -3) * CFrame.Angles(math.rad(-35), 0, 0)
+
+	local tool = Instance.new("Tool")
+	tool.Name = Config.ROD_TOOL_NAME
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = "Equip to fish"
+	-- Hold the rod near its butt end, pointing forward.
+	tool.Grip = CFrame.new(0, 0, 2.8)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.25, 0.25, 7)
+	handle.Material = Enum.Material.Wood
+	handle.Color = cosmeticColor(profile, "RodSkin", Color3.fromRGB(140, 95, 60))
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	handle.Parent = tool
 	local tip = Instance.new("Attachment")
 	tip.Name = "Tip"
 	tip.Position = Vector3.new(0, 0, -3.5)
-	tip.Parent = rod
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = hand
-	weld.Part1 = rod
-	weld.Parent = rod
-	rod.Parent = character
+	tip.Parent = handle
+	local unequipped = tool.Unequipped:Connect(function()
+		if not tool:GetAttribute("Replaced") and tool:IsDescendantOf(game) then
+			FishingService.cancel(player) -- putting the rod away reels in
+		end
+	end)
+	-- Old characters may be unparented rather than destroyed; don't keep
+	-- `player` alive through this closure.
+	tool.AncestryChanged:Connect(function()
+		if not tool:IsDescendantOf(game) then
+			unequipped:Disconnect()
+		end
+	end)
+	tool.Parent = backpack
+	if wasEquipped then
+		humanoid:EquipTool(tool)
+	end
 end
 
 local function onCharacterAdded(player: Player, character: Model)
@@ -127,7 +158,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		end
 	end
 	character:WaitForChild("Humanoid", 5)
-	task.defer(PlayerService.refreshRod, player)
+	task.defer(PlayerService.refreshRod, player, true) -- start holding the rod
 end
 
 local function worldInfo()
@@ -157,6 +188,17 @@ function PlayerService.start()
 		setupPlayer(player)
 	end
 	DataService.ProfileLoaded:Connect(function(player)
+		-- The character can spawn before the profile loads; give the rod now
+		-- unless onCharacterAdded already did.
+		task.defer(function()
+			local character = player.Character
+			local backpack = player:FindFirstChildOfClass("Backpack")
+			local has = (character and character:FindFirstChild(Config.ROD_TOOL_NAME))
+				or (backpack and backpack:FindFirstChild(Config.ROD_TOOL_NAME))
+			if not has then
+				PlayerService.refreshRod(player, true)
+			end
+		end)
 		RemoteService.fire("WorldInfo", player, worldInfo())
 		local character = player.Character
 		if character then

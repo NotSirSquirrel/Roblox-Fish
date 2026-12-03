@@ -1,6 +1,7 @@
 --!strict
 -- Input and flow for fishing on the client:
---   Idle    -> click/tap the water (or press Cast) -> request Cast
+--   Idle    -> rod equipped (slot 1), click/tap the water (or press Cast)
+--              -> request Cast
 --   Waiting -> server sends Bite -> mini-game starts
 --   Reeling -> click/tap/Space/gamepad A records presses -> SubmitReel
 --   any     -> server sends FishingEnded -> catch popup -> Idle
@@ -15,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AssetIds = require(Shared.AssetIds)
+local Config = require(Shared.Config)
 local StateController = require(script.Parent.StateController)
 local UIController = require(script.Parent.UIController)
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -94,11 +96,23 @@ local function waterInFront(): Vector3?
 	return hit and hit.Position
 end
 
+local function rodEquipped(): boolean
+	local character = player.Character
+	local rod = character and character:FindFirstChild(Config.ROD_TOOL_NAME)
+	return rod ~= nil and rod:IsA("Tool")
+end
+
 local function cast(target: Vector3?)
 	if phase ~= "Idle" then
 		return
 	end
 	local app = UIController.app
+	if not rodEquipped() then
+		if app then
+			app.toast(Format.error("NoRod"), Theme.Accent)
+		end
+		return
+	end
 	if not target then
 		if app then
 			app.toast("Face the water to cast.", Theme.Accent)
@@ -221,7 +235,7 @@ function FishingController.start()
 		end
 		if phase == "Reeling" then
 			reelPress()
-		elseif phase == "Idle" and not UIController.anyWindowOpen() then
+		elseif phase == "Idle" and rodEquipped() and not UIController.anyWindowOpen() then
 			local pos = input.Position
 			local target = waterAtScreen(Vector2.new(pos.X, pos.Y))
 			if target then

@@ -23,6 +23,7 @@ local Config = {
 	EXTRA_BAG_CAPACITY = 25, -- granted by the ExtraBag game pass
 
 	-- Fishing
+	ROD_TOOL_NAME = "Fishing Rod", -- backpack Tool; must be equipped to cast
 	BITE_DELAY_MIN = 3, -- seconds, before rod/bait modifiers
 	BITE_DELAY_MAX = 9,
 	BITE_DELAY_FLOOR = 1.5,
