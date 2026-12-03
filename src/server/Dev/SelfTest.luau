@@ -42,7 +42,7 @@ end
 local function section(name: string, fn: () -> ())
 	table.insert(lines, "")
 	table.insert(lines, "[" .. name .. "]")
-	local ok, err = pcall(fn)
+	local ok, err = pcall(fn :: any)
 	if not ok then
 		check(name .. " (crashed)", false, tostring(err))
 	end
