@@ -8,6 +8,7 @@ local ORDER = {
 	"UIController",
 	"FishingController",
 	"ZoneGateController",
+	"HotbarController",
 	"RodAnimator",
 }
 

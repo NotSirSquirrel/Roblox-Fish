@@ -5,7 +5,7 @@
 local Config = {
 	-- Shown on the HUD and printed at server start, so a playtest report says
 	-- which code was running. Bump when pushing a playtest build.
-	BUILD = "0.3.0",
+	BUILD = "0.4.0",
 
 	-- Saving
 	DATASTORE_NAME = "PlayerData_v1",

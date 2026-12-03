@@ -292,6 +292,44 @@ local function checkPlayer(player: Player)
 	character:PivotTo(home)
 end
 
+-- Studio only: the report on screen too, so a screenshot is enough. It
+-- closes itself after two minutes.
+local function showOnScreen(player: Player, report: string, failedCount: number)
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SelfTestReport"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 100
+	local panel = Instance.new("TextLabel")
+	panel.AnchorPoint = Vector2.new(1, 0.5)
+	panel.Position = UDim2.new(1, -10, 0.5, 0)
+	panel.Size = UDim2.new(0, 460, 0.8, 0)
+	panel.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+	panel.BackgroundTransparency = 0.1
+	panel.Font = Enum.Font.Code
+	panel.TextSize = 11
+	panel.TextWrapped = true
+	panel.TextXAlignment = Enum.TextXAlignment.Left
+	panel.TextYAlignment = Enum.TextYAlignment.Top
+	panel.TextColor3 = if failedCount > 0
+		then Color3.fromRGB(255, 200, 120)
+		else Color3.fromRGB(160, 255, 170)
+	panel.Text = report .. "\n\n(This panel closes in 2 minutes.)"
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = panel
+	panel.Parent = gui
+	gui.Parent = playerGui
+	task.delay(120, function()
+		gui:Destroy()
+	end)
+end
+
 function SelfTest.run()
 	task.wait(1) -- let systems finish starting
 	table.insert(lines, `===== COZY FISHING SELF-TEST (Studio only), build {Config.BUILD} =====`)
@@ -371,6 +409,9 @@ function SelfTest.run()
 		warn(report)
 	else
 		print(report)
+	end
+	for _, p in Players:GetPlayers() do
+		showOnScreen(p, report, failed)
 	end
 end
 

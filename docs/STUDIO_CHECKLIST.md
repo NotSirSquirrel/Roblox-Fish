@@ -30,7 +30,14 @@ art. Tick them off as you go.
 - [ ] The rod swings back and forward on cast, dips on a bite, lifts on each
       reel press and on a catch. If it points down or backwards, flip the sign
       in `RodModel.grip`.
-- [ ] The self-test report in Output shows 0 failed.
+- [ ] Lakes look like water (blue, slightly see-through) in every zone.
+- [ ] A rock ridge runs around the whole island; you cannot walk off it.
+- [ ] The hotbar slot left of Cast shows the rod's picture; 1 / click / tap
+      takes the rod out and puts it away; the default backpack bar is gone.
+- [ ] Shop > Rods shows a picture, stats and Buy/Equip for every rod.
+- [ ] Collection book tabs (one per zone) all fit inside the window.
+- [ ] The self-test report in Output (and on screen, right side) shows
+      0 failed.
 
 ## 2. Core loop
 

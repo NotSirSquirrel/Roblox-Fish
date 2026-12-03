@@ -1,5 +1,5 @@
 --!strict
--- Cosmetics (coins or Robux), developer products and game passes. Robux
+-- Rods (coins), cosmetics (coins or Robux), developer products and game passes. Robux
 -- prompts go through MarketplaceService with ids from MonetizationConfig;
 -- an id of 0 shows "Coming soon" instead of prompting.
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -12,6 +12,7 @@ local MonetizationConfig = require(Shared.MonetizationConfig)
 local Types = require(Shared.Types)
 local App = require(script.Parent.App)
 local Format = require(script.Parent.Format)
+local RodPreview = require(script.Parent.RodPreview)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 local Window = require(script.Parent.Window)
@@ -39,8 +40,76 @@ end
 function ShopScreen.create(app: App.App)
 	local window = Window.new(app.gui, "Shop")
 	local grid = Window.scrollGrid(window.content, Vector2.new(240, 170))
-	local currentTab = "Cosmetics"
+	local currentTab = "Rods"
 	local lastState: Types.ClientState? = nil
+	local previews = RodPreview.cache()
+
+	-- Rod card: picture on top, name, stats, Buy / Equip button.
+	local function rodCard(order: number, rod: Types.RodDef, p: Types.Profile)
+		local owned = p.rods[rod.id] == true
+		local equipped = p.equippedRod == rod.id
+		local canBuy = p.level >= rod.levelRequired and p.coins >= rod.price
+		local c = Ui.panel({ LayoutOrder = order, Parent = grid })
+		Ui.stroke(if equipped then Theme.Gold else Theme.PanelAlt, 2).Parent = c
+		previews.place(rod, c, {
+			Position = UDim2.fromOffset(8, 4),
+			Size = UDim2.new(1, -16, 0, 58),
+		})
+		Ui.label({
+			Position = UDim2.fromOffset(12, 62),
+			Size = UDim2.new(1, -24, 0, 22),
+			TextSize = 18,
+			Text = rod.name,
+			Parent = c,
+		})
+		Ui.label({
+			Position = UDim2.fromOffset(12, 86),
+			Size = UDim2.new(1, -24, 0, 34),
+			TextSize = 12,
+			Font = Theme.BodyFont,
+			TextColor3 = Theme.TextMuted,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Text = `Luck +{math.floor(rod.luck * 100)}%  Control +{math.floor(rod.control * 100)}%\n`
+				.. `Max {rod.maxWeight} kg`
+				.. (if owned then "" else `  -  Level {rod.levelRequired}`),
+			Parent = c,
+		})
+		local label = if equipped
+			then "Equipped"
+			elseif owned then "Equip"
+			else Format.coins(rod.price)
+		Ui.button({
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -8),
+			Size = UDim2.new(1, -24, 0, 34),
+			TextSize = 16,
+			Text = label,
+			BackgroundColor3 = if equipped
+				then Theme.TextMuted
+				elseif owned then Theme.Accent
+				elseif canBuy then Theme.Gold
+				else Theme.TextMuted,
+			Parent = c,
+		}, function()
+			if equipped or (not owned and not canBuy) then
+				if not owned and not canBuy then
+					app.toast(
+						if p.level < rod.levelRequired
+							then Format.error("LevelTooLow")
+							else Format.error("NotEnoughCoins"),
+						Theme.Bad
+					)
+				end
+				return
+			end
+			local r = app.request(if owned then "EquipRod" else "BuyRod", rod.id)
+			if not r.ok then
+				app.toast(Format.error(r.err), Theme.Bad)
+			elseif not owned then
+				app.toast(`{rod.name} bought!`, Theme.Good)
+			end
+		end)
+	end
 
 	local function card(
 		order: number,
@@ -102,8 +171,13 @@ function ShopScreen.create(app: App.App)
 			return
 		end
 		local p = state.profile
+		previews.detach()
 		Ui.clear(grid)
-		if currentTab == "Cosmetics" then
+		if currentTab == "Rods" then
+			for i, rod in Data.RodList do
+				rodCard(i, rod, p)
+			end
+		elseif currentTab == "Cosmetics" then
 			for i, cos in Data.CosmeticList do
 				local owned = p.cosmetics[cos.id] == true
 				local equipped = p.equippedCosmetics[cos.kind] == cos.id
@@ -207,7 +281,7 @@ function ShopScreen.create(app: App.App)
 		end
 	end
 
-	window.setTabs({ "Cosmetics", "Packs", "Passes" }, function(name)
+	window.setTabs({ "Rods", "Cosmetics", "Packs", "Passes" }, function(name)
 		currentTab = name
 		render()
 	end)

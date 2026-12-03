@@ -89,7 +89,9 @@ modules keep using normal `require(script.Parent.X)` calls.
   rarity boosts) and boats in Gear (G). Each rod has its own model built from
   parts (`shared/Visual/RodModel.luau`), shown as a 3D preview in Gear, and
   swings when you cast, bite and reel (`client/Controllers/RodAnimator.luau`,
-  code-driven, no animation assets).
+  code-driven, no animation assets). Rods can also be bought in Shop > Rods,
+  and the rod's hotbar slot (key **1**, bottom centre) shows its picture; the
+  default Roblox backpack bar is hidden.
 - **Explore**: five zones sit side by side on one island: Willow Cove, Mossy
   Marsh, Misty Lake, Coral Lagoon and Starfall Bay. A glowing gate blocks the
   way into each locked zone; walk up to it and hold **Unlock** (coins and a

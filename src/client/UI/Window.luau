@@ -108,17 +108,26 @@ function Window.new(parent: Instance, title: string, onClosed: (() -> ())?): Win
 		Ui.clear(tabsBar)
 		table.clear(tabButtons)
 		currentSelect = onSelect
+		-- Tabs share the bar's width (at most 140px each), so any number of
+		-- tabs fits inside the window; long names shrink to fit.
+		local n = math.max(#tabs, 1)
+		local gap = 8
 		for i, name in tabs do
-			tabButtons[name] = Ui.button({
+			local button = Ui.button({
 				Text = name,
 				LayoutOrder = i,
-				Size = UDim2.fromOffset(120, 34),
+				Size = UDim2.new(1 / n, -gap + gap / n, 0, 34),
 				TextSize = 18,
+				TextScaled = true,
 				ZIndex = 12,
 				Parent = tabsBar,
 			}, function()
 				selectTab(name)
 			end)
+			Ui.create("UISizeConstraint", { MaxSize = Vector2.new(140, 34), Parent = button })
+			Ui.create("UITextSizeConstraint", { MaxTextSize = 18, Parent = button })
+			Ui.padding(4).Parent = button
+			tabButtons[name] = button
 		end
 	end
 

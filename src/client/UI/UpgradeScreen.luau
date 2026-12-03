@@ -7,9 +7,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = require(Shared.Data)
 local Types = require(Shared.Types)
 local ZoneUnlock = require(Shared.Logic.ZoneUnlock)
-local RodModel = require(Shared.Visual.RodModel)
 local App = require(script.Parent.App)
 local Format = require(script.Parent.Format)
+local RodPreview = require(script.Parent.RodPreview)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 local Window = require(script.Parent.Window)
@@ -26,57 +26,12 @@ type Row = {
 	rod: Types.RodDef?, -- show a 3D preview of this rod
 }
 
--- Built once per rod and re-parented on every render (about a dozen parts
--- each, so rebuilding them on every coin change would be wasteful).
-local previews: { [string]: ViewportFrame } = {}
-
--- Takes the cached previews out of the grid so Ui.clear does not destroy them.
-local function detachPreviews()
-	for _, viewport in previews do
-		viewport.Parent = nil
-	end
-end
-
--- A small 3D picture of the rod (the same model the player holds).
-local function rodPreview(rod: Types.RodDef, parent: Instance)
-	local cached = previews[rod.id]
-	if cached then
-		cached.Parent = parent
-		return
-	end
-	local viewport = Instance.new("ViewportFrame")
-	viewport.Name = "Preview"
-	viewport.AnchorPoint = Vector2.new(1, 0)
-	viewport.Position = UDim2.new(1, -10, 0, 6)
-	viewport.Size = UDim2.fromOffset(150, 66)
-	viewport.BackgroundTransparency = 1
-	viewport.Ambient = Color3.fromRGB(200, 200, 200)
-	viewport.LightColor = Color3.new(1, 1, 1)
-	viewport.LightDirection = Vector3.new(-1, -1, -1)
-	local model = Instance.new("Model")
-	-- Lay the rod across the frame: tip to the right, tilted up a little.
-	local built = RodModel.build(
-		rod,
-		nil,
-		CFrame.Angles(0, 0, math.rad(12)) * CFrame.Angles(0, math.rad(-90), 0)
-	)
-	RodModel.anchor(built, model)
-	model.Parent = viewport
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 30
-	local center = Vector3.new(built.length / 2 - 0.8, 0, 0)
-	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, built.length * 1.55), center)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-	viewport.Parent = parent
-	previews[rod.id] = viewport
-end
-
 function UpgradeScreen.create(app: App.App)
 	local window = Window.new(app.gui, "Gear & Zones")
 	local grid = Window.scrollGrid(window.content, Vector2.new(370, 130))
 	local currentTab = "Rods"
 	local lastState: Types.ClientState? = nil
+	local previews = RodPreview.cache()
 
 	local function act(name: string, ...: any)
 		local result = app.request(name, ...)
@@ -107,7 +62,11 @@ function UpgradeScreen.create(app: App.App)
 			Parent = c,
 		})
 		if row.rod then
-			rodPreview(row.rod, c)
+			previews.place(row.rod, c, {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -10, 0, 6),
+				Size = UDim2.fromOffset(150, 66),
+			})
 		end
 		if row.action then
 			Ui.button({
@@ -134,7 +93,7 @@ function UpgradeScreen.create(app: App.App)
 			return
 		end
 		local p = state.profile
-		detachPreviews()
+		previews.detach()
 		Ui.clear(grid)
 		if currentTab == "Rods" then
 			for i, rod in Data.RodList do

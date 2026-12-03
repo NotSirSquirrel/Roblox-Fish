@@ -340,11 +340,14 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	-- colour is global). Not collidable and not hit by raycasts.
 	local tint = part({
 		Name = "WaterTint",
-		Size = Vector3.new(waterX, 0.2, waterZ),
-		CFrame = CFrame.new(origin + Vector3.new(0, 0.05, 0)),
+		-- Just above the terrain water's waves (no flicker), and visible on its
+		-- own, so the lake always reads as water.
+		Size = Vector3.new(waterX - 2, 0.2, waterZ - 2),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.35, 0)),
 		Color = rgb(w.waterColor),
 		Material = Enum.Material.SmoothPlastic,
-		Transparency = 0.75,
+		Reflectance = 0.15,
+		Transparency = 0.45,
 		CanCollide = false,
 		CanQuery = false,
 		CanTouch = false,
@@ -362,8 +365,7 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	local materials = terrain:ReadVoxels(Region3.new(cell, cell + Vector3.new(4, 4, 4)), 4)
 	if materials[1][1][1] ~= Enum.Material.Water then
 		warn(`[WorldBuilder] {zone.id}: terrain water missing; showing a plain water surface`)
-		tint.Transparency = 0.2
-		tint.Material = Enum.Material.Glass
+		tint.Transparency = 0.15
 	end
 
 	-- Invisible water hitbox so clients can aim casts at the water surface.
@@ -492,6 +494,31 @@ function WorldBuilder.buildLand(
 		Vector3.new(sizeX, depth, halfZ * 2),
 		material(groundMaterial, Enum.Material.LeafyGrass)
 	)
+	-- A stepped rock ridge just inside the edge, so the island reads as an
+	-- enclosed valley (the invisible walls behind it do the real blocking).
+	local rock = Enum.Material.Rock
+	for _, step in { { 20, 8 }, { 13, 18 }, { 7, 30 } } do
+		local width, height = step[1], step[2]
+		local y = GROUND_Y - 2 + height / 2
+		for _, side in { -1, 1 } do
+			terrain:FillBlock(
+				CFrame.new(centerX, y, side * (halfZ - width / 2)),
+				Vector3.new(sizeX, height + 4, width),
+				rock
+			)
+		end
+		terrain:FillBlock(
+			CFrame.new(minX + width / 2, y, 0),
+			Vector3.new(width, height + 4, halfZ * 2),
+			rock
+		)
+		terrain:FillBlock(
+			CFrame.new(maxX - width / 2, y, 0),
+			Vector3.new(width, height + 4, halfZ * 2),
+			rock
+		)
+	end
+
 	local border = Instance.new("Folder")
 	border.Name = "Border"
 	border.Parent = parent
