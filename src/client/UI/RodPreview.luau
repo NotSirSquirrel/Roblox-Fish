@@ -54,7 +54,6 @@ function RodPreview.cache(diagonal: boolean?): Cache
 			viewport = RodPreview.new(rod, diagonal)
 			frames[rod.id] = viewport
 		end
-		assert(viewport, "preview")
 		for k, v in props do
 			(viewport :: any)[k] = v
 		end

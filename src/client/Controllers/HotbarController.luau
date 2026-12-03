@@ -1,8 +1,8 @@
 --!strict
 -- Our own one-slot hotbar for the fishing rod, with a 3D picture of the
 -- equipped rod, replacing Roblox's default backpack bar (which can only show
--- uploaded images). Press 1, click or tap the slot to take the rod out or put
--- it away.
+-- uploaded images). Press 1 (gamepad Y), click or tap the slot to take the
+-- rod out or put it away.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -111,9 +111,15 @@ function HotbarController.start()
 		slot.BackgroundColor3 = if held then Theme.PanelAlt else Theme.Panel
 	end
 
+	local characterConns: { RBXScriptConnection } = {}
 	local function watchCharacter(character: Model)
-		character.ChildAdded:Connect(update)
-		character.ChildRemoved:Connect(update)
+		for _, c in characterConns do
+			c:Disconnect()
+		end
+		characterConns = {
+			character.ChildAdded:Connect(update),
+			character.ChildRemoved:Connect(update),
+		}
 		update()
 	end
 	player.CharacterAdded:Connect(watchCharacter)
@@ -123,17 +129,28 @@ function HotbarController.start()
 	player.ChildAdded:Connect(function(child)
 		if child:IsA("Backpack") then
 			child.ChildAdded:Connect(update)
+			child.ChildRemoved:Connect(update)
 			update()
 		end
 	end)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if backpack then
 		backpack.ChildAdded:Connect(update)
+		backpack.ChildRemoved:Connect(update)
 	end
 	StateController.Changed:Connect(update)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.One then
+		local key = input.KeyCode
+		-- 1 / numpad 1 on keyboard, Y on a gamepad (the default bar is hidden).
+		if
+			not processed
+			and (
+				key == Enum.KeyCode.One
+				or key == Enum.KeyCode.KeypadOne
+				or key == Enum.KeyCode.ButtonY
+			)
+		then
 			toggle()
 		end
 	end)

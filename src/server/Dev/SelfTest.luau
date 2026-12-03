@@ -303,27 +303,37 @@ local function showOnScreen(player: Player, report: string, failedCount: number)
 	gui.Name = "SelfTestReport"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 100
+	-- Scrolls (scrolling is handled by the client), summary first.
+	local frame = Instance.new("ScrollingFrame")
+	frame.AnchorPoint = Vector2.new(1, 0.5)
+	frame.Position = UDim2.new(1, -10, 0.5, 0)
+	frame.Size = UDim2.new(0, 460, 0.8, 0)
+	frame.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+	frame.BackgroundTransparency = 0.1
+	frame.ScrollBarThickness = 8
+	frame.CanvasSize = UDim2.new()
+	frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	local panel = Instance.new("TextLabel")
-	panel.AnchorPoint = Vector2.new(1, 0.5)
-	panel.Position = UDim2.new(1, -10, 0.5, 0)
-	panel.Size = UDim2.new(0, 460, 0.8, 0)
-	panel.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-	panel.BackgroundTransparency = 0.1
+	panel.BackgroundTransparency = 1
+	panel.Size = UDim2.new(1, -12, 0, 0)
+	panel.AutomaticSize = Enum.AutomaticSize.Y
 	panel.Font = Enum.Font.Code
-	panel.TextSize = 11
+	panel.TextSize = 12
 	panel.TextWrapped = true
 	panel.TextXAlignment = Enum.TextXAlignment.Left
 	panel.TextYAlignment = Enum.TextYAlignment.Top
 	panel.TextColor3 = if failedCount > 0
 		then Color3.fromRGB(255, 200, 120)
 		else Color3.fromRGB(160, 255, 170)
-	panel.Text = report .. "\n\n(This panel closes in 2 minutes.)"
+	panel.Text = `{passed} passed, {failedCount} failed (scroll for details; closes in 2 minutes)\n\n`
+		.. report
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 8)
 	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
 	pad.Parent = panel
-	panel.Parent = gui
+	panel.Parent = frame
+	frame.Parent = gui
 	gui.Parent = playerGui
 	task.delay(120, function()
 		gui:Destroy()

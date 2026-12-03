@@ -417,7 +417,10 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	props.Name = "Props"
 	props.Parent = folder
 	local innerX, innerZ = waterX / 2 + shore / 2 + 4, waterZ / 2 + shore / 2 + 4
-	local outerX, outerZ = innerX + 50, innerZ + 50
+	-- Stay well inside the zone's ring (the island's rock ridge is up to 20
+	-- studs wide at the edges).
+	local spread = shore / 2 + ring - 30
+	local outerX, outerZ = innerX + spread, innerZ + spread
 	local count = math.floor(60 * math.clamp(w.propDensity, 0, 1))
 	local placed = 0
 	local attempts = 0
