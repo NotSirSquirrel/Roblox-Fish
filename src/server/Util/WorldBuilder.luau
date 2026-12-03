@@ -20,7 +20,8 @@ local Types = require(Shared.Types)
 
 local WorldBuilder = {}
 
-local GROUND_Y = 3 -- ground height above the water surface
+-- Heights are multiples of 4 (the terrain voxel size) so edges come out clean.
+local GROUND_Y = 4 -- ground height above the water surface
 
 export type ZoneBounds = {
 	id: string,
@@ -272,18 +273,34 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	folder.Name = zone.id
 	folder.Parent = parent
 
-	-- Ground slab (top at GROUND_Y), shore ring (a bit lower), water (top at
-	-- origin.Y). Each FillBlock overwrites the previous one.
-	local groundSize = Vector3.new(waterX + shore * 2 + 120, 24, waterZ + shore * 2 + 120)
+	-- Ground slab (top at GROUND_Y), shore ring (top at SHORE_Y), water (top at
+	-- origin.Y). FillBlock only overwrites the cells inside its block, so the
+	-- space above the shore and the water is carved back to Air; otherwise the
+	-- ground slab would cover the lake.
+	local SHORE_Y = 0 -- sandy beach level with the water
+	local DEPTH = 22
+	local CLEAR = 40
+	local groundSize = Vector3.new(waterX + shore * 2 + 120, DEPTH + 2, waterZ + shore * 2 + 120)
 	terrain:FillBlock(
-		CFrame.new(origin + Vector3.new(0, GROUND_Y - 12, 0)),
+		CFrame.new(origin + Vector3.new(0, GROUND_Y - groundSize.Y / 2, 0)),
 		groundSize,
 		material(w.groundMaterial, Enum.Material.Grass)
 	)
+	local shoreSize = Vector3.new(waterX + shore, CLEAR, waterZ + shore)
 	terrain:FillBlock(
-		CFrame.new(origin + Vector3.new(0, GROUND_Y / 2 - 11, 0)),
-		Vector3.new(waterX + shore, 22, waterZ + shore),
+		CFrame.new(origin + Vector3.new(0, SHORE_Y + CLEAR / 2, 0)),
+		shoreSize,
+		Enum.Material.Air
+	)
+	terrain:FillBlock(
+		CFrame.new(origin + Vector3.new(0, SHORE_Y - DEPTH / 2, 0)),
+		Vector3.new(shoreSize.X, DEPTH, shoreSize.Z),
 		material(w.shoreMaterial, Enum.Material.Sand)
+	)
+	terrain:FillBlock(
+		CFrame.new(origin + Vector3.new(0, CLEAR / 2, 0)),
+		Vector3.new(waterX, CLEAR, waterZ),
+		Enum.Material.Air
 	)
 	terrain:FillBlock(
 		CFrame.new(origin - Vector3.new(0, 8, 0)),
@@ -295,6 +312,13 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 		terrain.WaterTransparency = 0.6
 		terrain.WaterWaveSize = 0.08
 		terrain.WaterWaveSpeed = 6
+		-- Studio's animated tall grass hides the dock, stalls and feet.
+		local ok = pcall(function()
+			(terrain :: any).Decoration = false
+		end)
+		if not ok then
+			warn("[WorldBuilder] Turn off Workspace > Terrain > Decoration to hide tall grass.")
+		end
 	end
 
 	-- Tinted surface plane gives each zone its own water colour (Terrain water
