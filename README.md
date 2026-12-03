@@ -77,9 +77,10 @@ modules keep using normal `require(script.Parent.X)` calls.
 
 ## How it plays
 
-- **Cast**: hold your rod (slot **1** in the hotbar; press 1 again to put it
-  away), then click or tap the water (or press **Cast** / gamepad X to cast in
-  front of you). The server picks a bite delay from your rod and bait.
+- **Cast**: hold your rod (slot **1**; press 1 again to put it away), then
+  hold the left mouse button, the **Cast** button (phones) or gamepad X. A
+  power bar fills; let go to cast straight ahead of your character, further
+  the longer you held. The bobber flies out in an arc and splashes down.
 - **Reel**: when a fish bites, a needle sweeps a bar. Press (click, tap, Space,
   gamepad A) while it is inside the green zone to fill the catch meter.
   Misses and button-mashing drain it. Harder fish have smaller, faster zones.

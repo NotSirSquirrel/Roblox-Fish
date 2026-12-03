@@ -9,6 +9,8 @@
 --   * applies rewards through Shared.Logic.ProfileOps
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -66,6 +68,33 @@ local function clearBobber(player: Player)
 	end
 end
 
+-- A ring that grows and fades where the bobber lands.
+local function splash(at: Vector3, parent: Instance)
+	local ring = Instance.new("Part")
+	ring.Name = "Splash"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.1, 1, 1)
+	ring.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(230, 245, 255)
+	ring.Transparency = 0.3
+	ring.Parent = parent
+	local tween = TweenService:Create(
+		ring,
+		TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.1, 5, 5), Transparency = 1 }
+	)
+	tween.Completed:Once(function()
+		ring:Destroy()
+	end)
+	tween:Play()
+end
+
 local function spawnBobber(player: Player, target: Vector3, zoneId: string)
 	clearBobber(player)
 	local profile = DataService.get(player)
@@ -81,7 +110,8 @@ local function spawnBobber(player: Player, target: Vector3, zoneId: string)
 	bobber.CanQuery = false
 	local zoneBounds = WorldService.bounds(zoneId)
 	local surfaceY = if zoneBounds then zoneBounds.surfaceY else target.Y
-	bobber.Position = Vector3.new(target.X, surfaceY + 0.2, target.Z)
+	local landAt = Vector3.new(target.X, surfaceY + 0.2, target.Z)
+	bobber.Position = landAt
 	local cosmeticId = profile and profile.equippedCosmetics.Bobber
 	local def = cosmeticId and Data.Cosmetics[cosmeticId]
 	bobber.Color = if def
@@ -104,8 +134,54 @@ local function spawnBobber(player: Player, target: Vector3, zoneId: string)
 		beam.FaceCamera = true
 		beam.Parent = bobber
 	end
+	-- Fly from the rod tip to the water in an arc, then splash.
+	local from = if tip and tip:IsA("Attachment")
+		then tip.WorldPosition
+		else (if character then character:GetPivot().Position else landAt)
+	bobber.Position = from
 	model.Parent = workspace
 	bobbers[player] = model
+	local distance = (landAt - from).Magnitude
+	local flight = math.clamp(distance / 60, 0.25, 0.7)
+	local arc = math.clamp(distance * 0.25, 2, 12)
+	task.spawn(function()
+		local t0 = os.clock()
+		while bobber.Parent do
+			local a = math.min((os.clock() - t0) / flight, 1)
+			bobber.Position = from:Lerp(landAt, a) + Vector3.new(0, math.sin(a * math.pi) * arc, 0)
+			if a >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if bobber.Parent then
+			splash(landAt, model)
+		end
+	end)
+end
+
+-- Quick dips when a fish takes the bait.
+local function dipBobber(player: Player)
+	local model = bobbers[player]
+	local bobber = model and model:FindFirstChild("Bobber")
+	if not bobber or not bobber:IsA("BasePart") then
+		return
+	end
+	local rest = bobber.Position
+	task.spawn(function()
+		for _ = 1, 3 do
+			if not bobber.Parent then
+				return
+			end
+			bobber.Position = rest - Vector3.new(0, 0.6, 0)
+			task.wait(0.12)
+			if not bobber.Parent then
+				return
+			end
+			bobber.Position = rest
+			task.wait(0.12)
+		end
+	end)
 end
 
 local function characterRoot(player: Player): BasePart?
@@ -237,6 +313,7 @@ local function doBiteUnsafe(player: Player, token: number)
 		DataService.changed(player) -- bait count changed
 	end
 	RemoteService.fire("Bite", player, params)
+	dipBobber(player)
 
 	-- Server-side timeout: if the client never answers, the fish escapes.
 	task.delay(params.duration + Config.REEL_TIMEOUT_GRACE + 0.5, function()

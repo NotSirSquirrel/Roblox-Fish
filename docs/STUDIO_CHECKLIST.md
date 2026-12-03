@@ -30,7 +30,14 @@ art. Tick them off as you go.
 - [ ] The rod swings back and forward on cast, dips on a bite, lifts on each
       reel press and on a catch. If it points down or backwards, flip the sign
       in `RodModel.grip`.
-- [ ] Lakes look like water (blue, slightly see-through) in every zone.
+- [ ] Lakes are real terrain water (waves, see-through, you can swim) in
+      every zone; the self-test shows no "lake has water" failures.
+- [ ] Hold the mouse (or the Cast button): a power bar fills and the rod
+      leans back; release: the rod whips, the bobber arcs out ahead of you
+      (short hold = close, long hold = far) and splashes.
+- [ ] Reeling in before a bite (Cast button while waiting, or putting the
+      rod away) shows no popup.
+- [ ] The mini-game's time bar shrinks to nothing and stays inside its panel.
 - [ ] A rock ridge runs around the whole island; you cannot walk off it.
 - [ ] The hotbar slot left of Cast shows the rod's picture; 1 / click / tap
       takes the rod out and puts it away; the default backpack bar is gone.

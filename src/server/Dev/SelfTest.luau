@@ -420,8 +420,11 @@ function SelfTest.run()
 	else
 		print(report)
 	end
-	for _, p in Players:GetPlayers() do
-		showOnScreen(p, report, failed)
+	-- On screen only when something failed (all-pass stays in Output).
+	if failed > 0 then
+		for _, p in Players:GetPlayers() do
+			showOnScreen(p, report, failed)
+		end
 	end
 end
 

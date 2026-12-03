@@ -2,7 +2,8 @@
 -- Procedural rod animation: no animation assets, it just swings the held
 -- rod by changing the Tool's Grip every frame. Runs on this client only (other
 -- players see the rod at rest). FishingController calls the cues:
---   cast()   wind back over the shoulder, whip forward, then settle
+--   windup() lean back as the cast charges
+--   cast()   whip forward, then settle
 --   bite()   tip yanks down and shakes
 --   press()  a small lift on each reel press
 --   finish() lift on a catch, a shake on an escape, then back to rest
@@ -57,10 +58,17 @@ local function sequence(steps: { { number } }, after: (() -> ())?)
 	end)
 end
 
+-- While charging: lean the rod back over the shoulder as power builds.
+function RodAnimator.windup(power: number)
+	token += 1
+	bobbing = false
+	target = REST + 60 * power
+end
+
 function RodAnimator.cast()
 	bobbing = false
 	shake = 0
-	sequence({ { REST + 55, 0.18 }, { REST - 25, 0.25 }, { REST - 8, 0 } }, function()
+	sequence({ { REST - 25, 0.25 }, { REST - 8, 0 } }, function()
 		bobbing = true
 	end)
 end

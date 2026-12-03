@@ -5,7 +5,7 @@
 local Config = {
 	-- Shown on the HUD and printed at server start, so a playtest report says
 	-- which code was running. Bump when pushing a playtest build.
-	BUILD = "0.4.0",
+	BUILD = "0.5.0",
 
 	-- Saving
 	DATASTORE_NAME = "PlayerData_v1",
@@ -36,6 +36,9 @@ local Config = {
 	-- Fishing
 	ROD_TOOL_NAME = "Fishing Rod", -- backpack Tool; must be equipped to cast
 	ROD_REST_PITCH = 20, -- degrees the held rod points up (client animates from here)
+	CAST_MIN_DISTANCE = 8, -- studs ahead of the character at zero charge
+	CAST_MAX_DISTANCE = 55, -- at full charge (server allows up to 70)
+	CAST_CHARGE_TIME = 1.2, -- seconds of holding for full power
 	BITE_DELAY_MIN = 3, -- seconds, before rod/bait modifiers
 	BITE_DELAY_MAX = 9,
 	BITE_DELAY_FLOOR = 1.5,

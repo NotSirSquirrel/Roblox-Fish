@@ -91,12 +91,21 @@ function MiniGameUI.create(app: App.App): MiniGameUI
 		Parent = meterBack,
 	})
 	Ui.corner(UDim.new(0.5, 0)).Parent = meterFill
-	local timeFill = Ui.create("Frame", {
+	-- Time left: a fill inside a fixed track, sized by scale only, so it
+	-- shrinks to nothing instead of going negative and off the panel.
+	local timeTrack = Ui.create("Frame", {
 		Position = UDim2.fromOffset(20, 110),
 		Size = UDim2.new(1, -40, 0, 4),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Parent = root,
+	})
+	local timeFill = Ui.create("Frame", {
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Theme.TextMuted,
 		BorderSizePixel = 0,
-		Parent = root,
+		Parent = timeTrack,
 	})
 
 	local autoButton: TextButton? = nil
@@ -169,6 +178,7 @@ function MiniGameUI.create(app: App.App): MiniGameUI
 		title.Text = "Fish on! Tap when the line is in the green!"
 		zone.Size = UDim2.fromScale(p.zoneWidth, 1)
 		meterFill.Size = UDim2.fromScale(0, 1)
+		timeFill.Size = UDim2.fromScale(1, 1)
 		root.Visible = true
 		scale.Scale = 0.7
 		Ui.tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -204,7 +214,7 @@ function MiniGameUI.create(app: App.App): MiniGameUI
 			local t = os.clock() - startedAt
 			needle.Position = UDim2.fromScale(MiniGame.needleAt(p, t), 0)
 			zone.Position = UDim2.fromScale(MiniGame.zoneCenterAt(p, t), 0)
-			timeFill.Size = UDim2.new(math.clamp(1 - t / p.duration, 0, 1), -40, 0, 4)
+			timeFill.Size = UDim2.fromScale(math.clamp(1 - t / p.duration, 0, 1), 1)
 			if t >= p.duration then
 				finish()
 			end

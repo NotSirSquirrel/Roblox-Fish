@@ -312,13 +312,16 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 		Vector3.new(shoreSize.X, DEPTH, shoreSize.Z),
 		material(w.shoreMaterial, Enum.Material.Sand)
 	)
+	-- Empty the whole lake (bed to sky) before adding water: terrain water
+	-- only fills empty space and leaves solid voxels (the sand) as they are.
+	local LAKE_DEPTH = 16
 	terrain:FillBlock(
-		CFrame.new(origin + Vector3.new(0, CLEAR / 2, 0)),
-		Vector3.new(waterX, CLEAR, waterZ),
+		CFrame.new(origin + Vector3.new(0, (CLEAR - LAKE_DEPTH) / 2, 0)),
+		Vector3.new(waterX, CLEAR + LAKE_DEPTH, waterZ),
 		Enum.Material.Air
 	)
 	terrain:FillBlock(
-		CFrame.new(origin - Vector3.new(0, 8, 0)),
+		CFrame.new(origin - Vector3.new(0, LAKE_DEPTH / 2, 0)),
 		Vector3.new(waterX, 16, waterZ),
 		Enum.Material.Water
 	)
@@ -340,14 +343,14 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	-- colour is global). Not collidable and not hit by raycasts.
 	local tint = part({
 		Name = "WaterTint",
-		-- Just above the terrain water's waves (no flicker), and visible on its
-		-- own, so the lake always reads as water.
+		-- Just above the terrain water's waves (no flicker). A light tint over
+		-- the terrain water; it becomes a solid-looking surface only if the
+		-- terrain water is missing (see the check below).
 		Size = Vector3.new(waterX - 2, 0.2, waterZ - 2),
 		CFrame = CFrame.new(origin + Vector3.new(0, 0.35, 0)),
 		Color = rgb(w.waterColor),
 		Material = Enum.Material.SmoothPlastic,
-		Reflectance = 0.15,
-		Transparency = 0.45,
+		Transparency = 0.8,
 		CanCollide = false,
 		CanQuery = false,
 		CanTouch = false,
@@ -365,7 +368,8 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	local materials = terrain:ReadVoxels(Region3.new(cell, cell + Vector3.new(4, 4, 4)), 4)
 	if materials[1][1][1] ~= Enum.Material.Water then
 		warn(`[WorldBuilder] {zone.id}: terrain water missing; showing a plain water surface`)
-		tint.Transparency = 0.15
+		tint.Transparency = 0.3
+		tint.Reflectance = 0.15
 	end
 
 	-- Invisible water hitbox so clients can aim casts at the water surface.

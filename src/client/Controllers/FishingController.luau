@@ -1,7 +1,9 @@
 --!strict
 -- Input and flow for fishing on the client:
---   Idle    -> rod equipped (slot 1), click/tap the water (or press Cast)
---              -> request Cast
+--   Idle     -> rod equipped (slot 1); hold the mouse / a touch on the world,
+--               the Cast button or gamepad X -> Charging
+--   Charging -> a power bar fills; release casts in the direction the
+--               character faces, further the longer it was held -> Cast
 --   Waiting -> server sends Bite -> mini-game starts
 --   Reeling -> click/tap/Space/gamepad A records presses -> SubmitReel
 --   any     -> server sends FishingEnded -> catch popup -> Idle
@@ -11,6 +13,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -23,13 +26,13 @@ local UIController = require(script.Parent.UIController)
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Format = require(UI.Format)
 local Theme = require(UI.Theme)
+local Ui = require(UI.Ui)
 
 local FishingController = {}
 
-type Phase = "Idle" | "Casting" | "Waiting" | "Reeling" | "Submitting"
+type Phase = "Idle" | "Charging" | "Casting" | "Waiting" | "Reeling" | "Submitting"
 
 local REEL_ACTION = "CozyFishingReel"
-local CAST_DISTANCE = 30
 
 local player = Players.LocalPlayer
 local phase: Phase = "Idle"
@@ -57,6 +60,9 @@ local function setPhase(newPhase: Phase)
 	if newPhase == "Idle" then
 		button.Text = "Cast"
 		button.BackgroundColor3 = Theme.Good
+	elseif newPhase == "Charging" then
+		button.Text = "Release!"
+		button.BackgroundColor3 = Theme.Gold
 	elseif newPhase == "Waiting" or newPhase == "Casting" then
 		button.Text = "Reel in"
 		button.BackgroundColor3 = Theme.Accent
@@ -73,25 +79,22 @@ local function waterParams(): RaycastParams
 	return params
 end
 
--- Water point under the cursor / touch position, if any.
-local function waterAtScreen(position: Vector2): Vector3?
-	local camera = workspace.CurrentCamera
-	if not camera then
-		return nil
-	end
-	local ray = camera:ViewportPointToRay(position.X, position.Y)
-	local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, waterParams())
-	return hit and hit.Position
-end
-
--- Water point in front of the character (Cast button / gamepad).
-local function waterInFront(): Vector3?
+-- Where a cast with `power` (0..1) lands: straight ahead of the character,
+-- CAST_MIN..CAST_MAX studs away, on the water. Nil if that spot is not water.
+local function castTarget(power: number): Vector3?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return nil
 	end
-	local ahead = root.Position + root.CFrame.LookVector * CAST_DISTANCE
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.01 then
+		return nil
+	end
+	local distance = Config.CAST_MIN_DISTANCE
+		+ (Config.CAST_MAX_DISTANCE - Config.CAST_MIN_DISTANCE) * power
+	local ahead = root.Position + flat.Unit * distance
 	local hit =
 		workspace:Raycast(ahead + Vector3.new(0, 40, 0), Vector3.new(0, -100, 0), waterParams())
 	return hit and hit.Position
@@ -116,13 +119,12 @@ local function cast(target: Vector3?)
 	end
 	if not target then
 		if app then
-			app.toast("Face the water to cast.", Theme.Accent)
+			app.toast("That lands on dry land. Face the water, or hold longer.", Theme.Accent)
 		end
 		return
 	end
 	setPhase("Casting")
 	playSound("Cast")
-	RodAnimator.cast()
 	local result = StateController.request("Cast", target)
 	if result.ok then
 		if (phase :: string) == "Casting" then
@@ -207,6 +209,12 @@ local function onEnded(payload: { [string]: any })
 		miniGame.stop()
 	end
 	setPhase("Idle")
+	-- Reeling in with nothing on the line (or putting the rod away) is not a
+	-- result worth a popup.
+	if payload.reason == "Cancelled" then
+		RodAnimator.reset()
+		return
+	end
 	RodAnimator.finish(payload.caught == true)
 	local popup = UIController.catchPopup
 	if popup then
@@ -215,17 +223,132 @@ local function onEnded(payload: { [string]: any })
 	playSound(if payload.caught then "Catch" else "Escape")
 end
 
+-- ===== Charging a cast =====
+
+local chargeStart = 0
+local lastReleaseAt = 0
+local chargeBar: Frame? = nil
+local chargeFill: Frame? = nil
+local chargeConn: RBXScriptConnection? = nil
+
+local function chargePower(): number
+	return math.clamp((os.clock() - chargeStart) / Config.CAST_CHARGE_TIME, 0, 1)
+end
+
+local function buildChargeBar()
+	local app = UIController.app
+	if not app or chargeBar then
+		return
+	end
+	-- Above the Cast button.
+	local bar = Ui.create("Frame", {
+		Name = "CastPower",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -100),
+		Size = UDim2.fromOffset(240, 18),
+		BackgroundColor3 = Theme.Panel,
+		BorderSizePixel = 0,
+		Visible = false,
+		Parent = app.gui,
+	}) :: Frame
+	Ui.corner(UDim.new(0.5, 0)).Parent = bar
+	Ui.stroke(Theme.Stroke, 2).Parent = bar
+	local fill = Ui.create("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Good,
+		BorderSizePixel = 0,
+		Parent = bar,
+	}) :: Frame
+	Ui.corner(UDim.new(0.5, 0)).Parent = fill
+	chargeBar = bar
+	chargeFill = fill
+end
+
+local function stopChargeUi()
+	if chargeConn then
+		chargeConn:Disconnect()
+		chargeConn = nil
+	end
+	if chargeBar then
+		chargeBar.Visible = false
+	end
+end
+
+local function startCharge()
+	if phase ~= "Idle" or UIController.anyWindowOpen() then
+		return
+	end
+	if not rodEquipped() then
+		local app = UIController.app
+		if app then
+			app.toast(Format.error("NoRod"), Theme.Accent)
+		end
+		return
+	end
+	buildChargeBar()
+	setPhase("Charging")
+	chargeStart = os.clock()
+	if chargeBar then
+		chargeBar.Visible = true
+	end
+	chargeConn = RunService.RenderStepped:Connect(function()
+		local power = chargePower()
+		local fill = chargeFill
+		if fill then
+			fill.Size = UDim2.fromScale(power, 1)
+			fill.BackgroundColor3 = Theme.Good:Lerp(Theme.Gold, power)
+		end
+		RodAnimator.windup(power)
+	end)
+end
+
+local function releaseCharge()
+	if phase ~= "Charging" then
+		return
+	end
+	local power = chargePower()
+	lastReleaseAt = os.clock()
+	stopChargeUi()
+	setPhase("Idle")
+	RodAnimator.cast()
+	cast(castTarget(power))
+	if phase == "Idle" then
+		RodAnimator.reset() -- the cast was refused
+	end
+end
+
+local function cancelCharge()
+	if phase == "Charging" then
+		stopChargeUi()
+		setPhase("Idle")
+		RodAnimator.reset()
+	end
+end
+
 function FishingController.init() end
 
 function FishingController.start()
+	-- The Cast button: hold to charge in Idle; tap to reel in while waiting,
+	-- or to press during the mini-game.
 	UIController.onCastPressed = function()
-		if phase == "Idle" then
-			cast(waterInFront())
-		elseif phase == "Waiting" then
+		-- The click that released a charge also "activates" the button.
+		if os.clock() - lastReleaseAt < 0.5 then
+			return
+		end
+		if phase == "Waiting" then
 			cancel()
 		elseif phase == "Reeling" then
 			reelPress()
 		end
+	end
+	local hud = UIController.hud
+	if hud then
+		hud.castButton.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				startCharge()
+			end
+		end)
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -234,20 +357,27 @@ function FishingController.start()
 		end
 		local isClick = input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
-		if not isClick then
-			if input.KeyCode == Enum.KeyCode.ButtonX and phase == "Idle" then
-				cast(waterInFront())
+		if input.KeyCode == Enum.KeyCode.ButtonX then
+			startCharge()
+		elseif isClick then
+			if phase == "Reeling" then
+				reelPress()
+			elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+				-- Touches on the world turn the camera on phones; there the
+				-- Cast button charges instead.
+				startCharge()
 			end
-			return
 		end
-		if phase == "Reeling" then
-			reelPress()
-		elseif phase == "Idle" and rodEquipped() and not UIController.anyWindowOpen() then
-			local pos = input.Position
-			local target = waterAtScreen(Vector2.new(pos.X, pos.Y))
-			if target then
-				cast(target)
-			end
+	end)
+	-- Release anywhere (even off the button or over UI) casts.
+	UserInputService.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if
+			t == Enum.UserInputType.MouseButton1
+			or t == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonX
+		then
+			releaseCharge()
 		end
 	end)
 
@@ -255,6 +385,7 @@ function FishingController.start()
 	StateController.FishingEnded:Connect(onEnded)
 
 	player.CharacterRemoving:Connect(function()
+		cancelCharge()
 		unbindReel()
 		local miniGame = UIController.miniGame
 		if miniGame and miniGame.isActive() then
