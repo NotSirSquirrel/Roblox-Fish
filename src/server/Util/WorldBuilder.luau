@@ -362,8 +362,12 @@ function WorldBuilder.build(zone: Types.ZoneDef, parent: Instance, isFirst: bool
 	buildStall(CFrame.new(sellBase, sellBase + Vector3.new(0, 0, -1)), "Sell Fish", "Bag", folder)
 
 	-- Spawn point at the foot of the dock.
-	local spawnCf =
-		CFrame.new(dockStart + Vector3.new(0, 4.5, 10), dockStart + Vector3.new(0, 4.5, 0))
+	-- Root height: spawn pad top (GROUND_Y + 1) plus a standing character (3).
+	local standY = origin.Y + GROUND_Y + 4
+	local spawnCf = CFrame.new(
+		Vector3.new(dockStart.X, standY, dockStart.Z + 10),
+		Vector3.new(dockStart.X, standY, dockStart.Z)
+	)
 	if isFirst then
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "Spawn"

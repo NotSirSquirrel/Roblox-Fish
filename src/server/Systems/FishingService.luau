@@ -319,8 +319,12 @@ local function onCast(player: Player, target: unknown): { [string]: any }
 	end
 	local token = (tokens[player] or 0) + 1
 	tokens[player] = token
-	spawnBobber(player, point, zoneId)
 	task.delay(delay, doBite, player, token)
+	-- Cosmetic only: a failure here must not leave the session stuck.
+	local okBobber, bobberErr = pcall(spawnBobber, player, point, zoneId)
+	if not okBobber then
+		warn(`[FishingService] bobber for {player.UserId} failed: {bobberErr}`)
+	end
 	return { ok = true }
 end
 

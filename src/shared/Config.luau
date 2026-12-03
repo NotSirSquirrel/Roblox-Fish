@@ -11,6 +11,10 @@ local Config = {
 	LOAD_RETRY_ATTEMPTS = 6,
 	MAX_RECEIPT_HISTORY = 50,
 
+	-- Studio only: run the self-test (server/Dev/SelfTest) when Play starts.
+	-- Never runs in a live server.
+	SELF_TEST_IN_STUDIO = true,
+
 	-- Starting state
 	STARTING_COINS = 50,
 	STARTING_ROD = "WillowRod",

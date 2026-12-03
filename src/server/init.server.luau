@@ -4,8 +4,10 @@
 -- Order matters: a system may only use systems listed before it during init.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Data = require(Shared.Data)
 local Schema = require(Shared.Logic.Schema)
 
@@ -54,5 +56,14 @@ end
 for _, system in loaded do
 	if system.start then
 		task.spawn(system.start)
+	end
+end
+
+-- Studio only: print a PASS/FAIL report of the world and fishing path.
+if RunService:IsStudio() and Config.SELF_TEST_IN_STUDIO then
+	local dev = script:FindFirstChild("Dev")
+	local selfTest = dev and dev:FindFirstChild("SelfTest")
+	if selfTest and selfTest:IsA("ModuleScript") then
+		task.spawn((require :: any)(selfTest).run)
 	end
 end

@@ -146,6 +146,16 @@ DataStore (session locks, stale locks, lost locks, retries).
 Things that need Roblox to run (remotes, DataStores, UI, the generated world)
 are not covered by these tests; see [docs/STUDIO_CHECKLIST.md](docs/STUDIO_CHECKLIST.md).
 
+### Studio self-test
+
+When you press Play in Studio, `src/server/Dev/SelfTest.luau` prints a
+PASS/FAIL report to the Output window. It checks the generated world (water,
+shore, dock, spawn, stalls, cast hitbox) and the real server fishing path (cast,
+bobber, line, reel in, no-rod refusal). It moves your character to the dock and
+back and makes one cast that is reeled in straight away; nothing is spent or
+granted. It never runs in a live server. Set `Config.SELF_TEST_IN_STUDIO =
+false` to turn it off.
+
 ## Adding content
 
 No new code or 3D models are needed for any of these. After editing data, run

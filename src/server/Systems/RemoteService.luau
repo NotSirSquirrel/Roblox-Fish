@@ -7,6 +7,7 @@
 -- Handlers return a table ({ ok = boolean, err = string?, ... }).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -22,6 +23,7 @@ local RemoteService = {}
 local folder: Folder
 local functions: { [string]: RemoteFunction } = {}
 local events: { [string]: RemoteEvent } = {}
+local handlers: { [string]: Handler } = {}
 local limiter = RateLimiter.new(Config.RATE_LIMITS, os.clock)
 
 local RATE_LIMITED = table.freeze({ ok = false, err = "RateLimited" })
@@ -61,6 +63,7 @@ function RemoteService.bind(name: string, handler: Handler)
 	local rf = functions[name]
 	assert(rf, `unknown remote function {name}`)
 	local bucket = Remotes.Functions[name]
+	handlers[name] = handler
 	rf.OnServerInvoke = function(player: Player, ...: unknown)
 		if not limiter.allow(player, bucket) then
 			return RATE_LIMITED
@@ -72,6 +75,20 @@ function RemoteService.bind(name: string, handler: Handler)
 		end
 		return result
 	end
+end
+
+-- Server-side call of a bound handler, as if `player` had sent it (skips the
+-- rate limit). Only server code can reach this; used by the Studio self-test.
+function RemoteService.call(name: string, player: Player, ...: unknown): any
+	assert(RunService:IsStudio(), "RemoteService.call is Studio-only")
+	local handler = handlers[name]
+	assert(handler, `no handler bound for {name}`)
+	local ok, result = pcall(handler, player, ...)
+	if not ok then
+		warn(`[RemoteService] {name} (call) errored: {result}`)
+		return SERVER_ERROR
+	end
+	return result
 end
 
 function RemoteService.fire(name: string, player: Player, ...: any)
